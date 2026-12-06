@@ -1,0 +1,10 @@
+cas,annees_avec_faux,total_faux,debut_median_jour
+"ANACIM officiel (20 mm, pause 20 j)",0,0,190.0
+"pluie seule 15 mm, pause 20 j",1,1,184.0
+"pluie seule 15 mm, pause 10 j",9,13,189.0
+"sol sableux, réserve min",12,13,189.0
+"sol sableux, réserve central",11,11,190.0
+"sol sableux, réserve max",8,8,191.0
+"sol fin, réserve min",2,2,192.0
+"sol fin, réserve central",2,2,194.0
+"sol fin, réserve max",2,2,196.5

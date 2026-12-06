@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 from django.test import SimpleTestCase
 
@@ -110,3 +111,21 @@ class TestTauxReussite(SimpleTestCase):
         f = fenetre_depuis_taux(s, 0.8)
         self.assertEqual((f['ouverture'], f['fermeture'], f['meilleur_jour']),
                          ('06-02', '06-04', '06-03'))
+
+
+class TestEt0Manquante(SimpleTestCase):
+    def test_et0_manquante_leve_une_erreur_au_lieu_d_etre_comblee(self):
+        p = serie([0, 10, 0, 0, 0])
+        et0 = serie([np.nan, np.nan, 5.0, 5.0, 5.0])
+        with self.assertRaises(ValueError) as e:
+            evaluer_sol(p, 'sableux', et0_serie=et0)
+        self.assertIn('2026-05-01', str(e.exception))
+
+    def test_et0_complete_est_acceptee(self):
+        p = serie([0, 10, 0, 0, 0])
+        et0 = serie([5.0] * 5)
+        self.assertEqual(evaluer_sol(p, 'sableux', et0_serie=et0)['etat'], 'attente')
+
+    def test_perte_en_serie_incomplete_refusee_par_simuler_stock(self):
+        with self.assertRaises(ValueError):
+            simuler_stock(serie([0, 0, 0]), taw=10, perte=serie([1.0, 1.0], ))

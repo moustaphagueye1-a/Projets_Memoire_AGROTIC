@@ -1,0 +1,13 @@
+sol,cycle,seuil_taux,ouverture,fermeture,meilleur_jour,taux_max
+sableux,cycle 90 j (Fleur 11),0.7,,,07-22,0.5
+sableux,cycle 90 j (Fleur 11),0.8,,,07-22,0.5
+sableux,cycle 90 j (Fleur 11),0.9,,,07-22,0.5
+sableux,cycle 110 j (73-33),0.7,,,07-03,0.26
+sableux,cycle 110 j (73-33),0.8,,,07-03,0.26
+sableux,cycle 110 j (73-33),0.9,,,07-03,0.26
+fin,cycle 90 j (Fleur 11),0.7,,,07-21,0.48
+fin,cycle 90 j (Fleur 11),0.8,,,07-21,0.48
+fin,cycle 90 j (Fleur 11),0.9,,,07-21,0.48
+fin,cycle 110 j (73-33),0.7,,,07-07,0.19
+fin,cycle 110 j (73-33),0.8,,,07-07,0.19
+fin,cycle 110 j (73-33),0.9,,,07-07,0.19

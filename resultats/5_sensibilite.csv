@@ -1,0 +1,25 @@
+cas,annees_avec_faux,total_faux,debut_median_jour
+"sableux, kc 0,3",6,7,188.5
+"sableux, kc 0,4",11,11,190.0
+"sableux, kc 0,6",19,24,200.5
+"sableux, f_germ 0,3",14,17,189.0
+"sableux, f_germ 0,5",11,11,190.0
+"sableux, f_germ 0,7",4,4,192.0
+"sableux, installation 10 j",8,8,189.0
+"sableux, installation 14 j",11,11,190.0
+"sableux, installation 21 j",12,14,190.5
+"sableux, couche 0,10 m",33,63,205.5
+"sableux, couche 0,20 m",15,20,189.5
+"sableux, couche 0,30 m",11,11,190.0
+"fin, kc 0,3",0,0,191.5
+"fin, kc 0,4",2,2,194.0
+"fin, kc 0,6",6,6,204.0
+"fin, f_germ 0,3",10,10,190.0
+"fin, f_germ 0,5",2,2,194.0
+"fin, f_germ 0,7",0,0,202.5
+"fin, installation 10 j",1,1,194.0
+"fin, installation 14 j",2,2,194.0
+"fin, installation 21 j",2,2,194.0
+"fin, couche 0,10 m",18,26,191.0
+"fin, couche 0,20 m",8,8,191.0
+"fin, couche 0,30 m",2,2,194.0

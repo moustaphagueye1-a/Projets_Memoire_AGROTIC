@@ -1,5 +1,7 @@
-"""Étude : règle ANACIM contre règle avec sol, fin de saison, fenêtre de semis (Kaolack, 1981-2025).
+"""Étude : règle ANACIM contre règle avec sol, fin de saison, fenêtre de semis (Kaolack, 1984-2025).
 
+Période 1984-2025 : NASA POWER n'a pas de rayonnement avant 1984, donc pas d'ET0 en 1981-1983.
+La section 6 teste l'effet de ces trois années avec une ET0 moyenne (hypothèse).
 À lancer depuis le dossier backend : python etude_sol.py
 Lit : pluies_kaolack_chirps.csv (obligatoire), et si présents :
       et0_kaolack.csv (extraire_et0.py) et sols_kaolack.json (extraire_sol.py).
@@ -20,7 +22,7 @@ from alerte_debut.regles import evaluer
 from alerte_debut.sol import (SOLS, charger_sols, evaluer_sol, fenetre_depuis_taux,
                               fin_de_saison, taux_reussite)
 
-ANNEES = range(1981, 2026)
+ANNEES = range(1984, 2026)       # ET0 disponible à partir de 1984
 CYCLES = {'cycle 90 j (Fleur 11)': 90, 'cycle 110 j (73-33)': 110}   # à confirmer avec la base ISRA
 SEUILS_FENETRE = (0.7, 0.8, 0.9)
 OFFICIEL = {2020: '2020-06-12', 2021: '2021-06-11', 2022: '2022-05-27',
@@ -46,9 +48,9 @@ def saison(a):
     return pluie[f'{a}-05-01':f'{a}-09-30']
 
 
-def resume(nom, fonction):
+def resume(nom, fonction, annees=ANNEES):
     lignes = []
-    for a in ANNEES:
+    for a in annees:
         r = fonction(saison(a))
         jour = pd.Timestamp(r['debut']).day_of_year if r['debut'] else np.nan
         lignes.append({'nb_faux': len(r['faux_departs']), 'jour': jour})
@@ -145,4 +147,24 @@ for sol in SOLS:
 t5 = pd.DataFrame(sens)
 print(t5.to_string(index=False))
 t5.to_csv('resultats/5_sensibilite.csv', index=False)
+
+# 6. Sensibilité à l'ET0 de 1981-1983 (hypothèse : ET0 moyenne du jour, calculée sur 1984-2025)
+if et0 is not None:
+    print('\n--- 6. ET0 de 1981-1983 : série réelle 1984-2025 contre ET0 moyenne ajoutée ---')
+    valide = et0.dropna()
+    moyenne_jour = valide.groupby([valide.index.month, valide.index.day]).mean()
+    jours = pd.date_range('1981-01-01', '1983-12-31')
+    comble = pd.Series([moyenne_jour[(d.month, d.day)] for d in jours], index=jours)
+    et0_b = pd.concat([comble, valide]).sort_index()
+    sens_b = []
+    for sol in SOLS:
+        for nom, serie_et0, annees in (('1984-2025, ET0 réelle', et0, range(1984, 2026)),
+                                       ('1981-2025, ET0 moyenne en 1981-83', et0_b, range(1981, 2026))):
+            sens_b.append(resume(f'sol {sol} central, {nom}',
+                                 lambda p, s=sol, e=serie_et0: evaluer_sol(p, s, 'central', et0_serie=e),
+                                 annees))
+    t6 = pd.DataFrame(sens_b)
+    print(t6.to_string(index=False))
+    t6.to_csv('resultats/6_sensibilite_et0_1981_1983.csv', index=False)
+
 print('\nTableaux écrits dans le dossier resultats/')

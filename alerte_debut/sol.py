@@ -42,10 +42,21 @@ def charger_sols(chemin=CHEMIN_SOLS):
     return False
 
 
+def _exiger_complet(serie, nom):
+    """Refuse une série avec des jours manquants : jamais de remplissage silencieux."""
+    manque = serie[serie.isna()]
+    if not manque.empty:
+        raise ValueError(
+            f"{nom} manquante pour {len(manque)} jour(s), du {manque.index[0].date()} "
+            f"au {manque.index[-1].date()}. Fournir une série complète ou restreindre "
+            f"la période (NASA POWER n'a pas de rayonnement avant 1984).")
+
+
 def _perte(pluie, P):
     """Évapotranspiration de la culture (mm/jour) : Kc x ET0, série ou valeur fixe."""
     if P.get('et0_serie') is not None:
-        et0 = P['et0_serie'].reindex(pluie.index).ffill().bfill()
+        et0 = P['et0_serie'].reindex(pluie.index)
+        _exiger_complet(et0, 'ET0')
         return P['kc'] * et0
     return P['kc'] * P['et0_mm_j']
 
@@ -58,7 +69,8 @@ def simuler_stock(pluie, taw, perte, ruissellement=0.0, stock0=0.0):
     """
     if not isinstance(perte, pd.Series):
         perte = pd.Series(float(perte), index=pluie.index)
-    perte = perte.reindex(pluie.index).ffill().bfill()
+    perte = perte.reindex(pluie.index)
+    _exiger_complet(perte, 'La perte (Kc x ET0)')
     s, sortie = stock0, []
     for p, e in zip(pluie.values, perte.values):
         s = min(taw, max(0.0, s + p * (1.0 - ruissellement) - e))
