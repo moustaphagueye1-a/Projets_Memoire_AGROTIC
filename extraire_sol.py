@@ -1,19 +1,19 @@
-"""Sols de Kaolack : cartes du CIRAD (Earth Engine) + réplication iSDAsoil / Rosetta3.
+"""Sols de Kaolack : iSDAsoil (Earth Engine) + méthode du CIRAD (Rosetta3), sans gros téléchargement.
 
 Le CIRAD (Lavarenne et Leroux, 2024, EJSS 75(2)) a produit une carte de la réserve en eau
 du Sénégal à partir d'iSDAsoil et du modèle Rosetta3. Ses fichiers sont trop lourds pour être
-téléchargés : le script lit les cartes du CIRAD déjà importées dans tes assets Earth Engine,
-sur une grille de points autour de Kaolack, et les compare à une réplication de la méthode.
+téléchargés : ce script applique la même méthode, uniquement aux points de ta zone.
 
 Étapes :
   1. iSDAsoil (Earth Engine) : sable, limon, argile, densité apparente et carbone organique
-     à 0-20 cm, sur une grille de 625 points (25 x 25, un point par kilomètre environ).
+     à 0-20 cm, sur une grille de 81 points autour de Kaolack (environ 18 km de côté).
   2. Rosetta3 (paquet rosetta-soil) : paramètres de van Genuchten, puis teneur en eau à la
      capacité au champ (-30 kPa) et au point de flétrissement (-1500 kPa), comme le CIRAD.
-  3. Cartes du CIRAD lues aux mêmes points (assets ASSETS_CIRAD). Les classes de sols sont
-     définies sur la réserve utile du CIRAD, et à défaut sur la réplication.
-  4. Deux classes de sols (rétention faible et forte), d'après les terciles de la réserve
+  3. Deux classes de sols (rétention faible et forte), d'après les terciles de la réserve
      utile, écrites dans sols_kaolack.json pour sol.py.
+Si les couches du CIRAD sont dans tes assets Earth Engine (ASSETS_CIRAD), le script les lit
+aux mêmes points, les compare à la réplication et les préfère pour définir les classes.
+À défaut, il cherche des fichiers dans donnees_sol/cirad.
 
 Installation : pip install rosetta-soil --default-timeout=120 (et rasterio, seulement si tu lis des fichiers du CIRAD)
 À lancer depuis le dossier backend : python extraire_sol.py
@@ -26,21 +26,16 @@ import numpy as np
 import pandas as pd
 
 PROJETS = ['memoire-516902', 'premierprojet-512908']   # projets Earth Engine essayés dans l'ordre
+# Couches du CIRAD importées dans tes assets (0-20 cm). L'asset de la réserve utile est celui que
+# tu m'as donné ; les deux autres suivent le même nom : à vérifier dans l'onglet Assets.
 ASSETS_CIRAD = {
     'awc': 'projects/memoire-516902/assets/senegal_theta_a_mm_interp_0_20cm_mask',   # mm/cm
-    'fc': 'projects/memoire-516902/assets/senegal_theta_fc_0_20cm_mask',              # fraction ou %vol
-    'pwp': 'projects/memoire-516902/assets/senegal_theta_wp_0_20cm_mask',             # fraction ou %vol
+    'fc': 'projects/memoire-516902/assets/senegal_theta_fc_0_20cm_mask',              # %vol
+    'pwp': 'projects/memoire-516902/assets/senegal_theta_wp_0_20cm_mask',             # %vol
 }
 UNITES_ASSETS = {'awc': 'mm/cm', 'fc': '%vol', 'pwp': '%vol'}
-
-# Grille de points : 25 x 25 = 625 points, un point par kilomètre environ (0,01 degré),
-# soit un carré d'environ 25 km de côté centré sur Kaolack.
-LAT0, LON0 = 14.15, -16.07
-PAS = 0.01
-N_DEMI = 12
-POINTS = [(LAT0 + i * PAS, LON0 + j * PAS)
-          for i in range(-N_DEMI, N_DEMI + 1) for j in range(-N_DEMI, N_DEMI + 1)]
-
+LAT0, LON0, PAS = 14.15, -16.07, 0.02
+POINTS = [(LAT0 + i * PAS, LON0 + j * PAS) for i in range(-4, 5) for j in range(-4, 5)]
 DOSSIER_CIRAD = os.path.join('donnees_sol', 'cirad')
 KPA_EN_CM = 10.197            # 1 kPa = 10,197 cm d'eau
 MIN_POINTS_VALIDES = 12       # en dessous, on normalise les textures (écart au CIRAD signalé)
@@ -226,11 +221,7 @@ def lire_raster_aux_points(chemin):
 
 
 def ru_depuis_cirad(c):
-    """Réserve utile CIRAD (mm/m) à partir des colonnes awc, fc, pwp ou pawc50 d'un tableau.
-
-    La colonne awc (réserve utile interpolée, trous comblés) est prioritaire : elle suffit
-    à elle seule, même quand fc et pwp ont des pixels vides.
-    """
+    """Réserve utile CIRAD (mm/m) à partir des colonnes awc, fc, pwp ou pawc50 d'un tableau."""
     if 'awc' in c:
         return c['awc'] * FACTEUR_MM_PAR_M['mm/cm']
     if 'fc' in c and 'pwp' in c:
@@ -238,14 +229,6 @@ def ru_depuis_cirad(c):
     if 'pawc50' in c:
         return c['pawc50'] / 0.5
     return None
-
-
-def _valeur_propriete(props):
-    """Valeur d'un point : avec une seule bande, la propriété s'appelle « first », pas « v »."""
-    for cle, val in props.items():
-        if cle != 'id' and val is not None:
-            return float(val)
-    return np.nan
 
 
 def lire_assets_cirad(ee):
@@ -258,19 +241,25 @@ def lire_assets_cirad(ee):
         try:
             img = ee.Image(asset).select(0).rename('v')
             res = img.reduceRegions(fc, ee.Reducer.first(), 30).getInfo()['features']
-            v = np.array([_valeur_propriete(f['properties'])
+            # Avec une seule bande et un seul réducteur, Earth Engine nomme la propriété d'après le
+            # réducteur (« first ») et non d'après la bande : on prend la valeur qui n'est pas l'id.
+            def valeur(props):
+                for cle, val in props.items():
+                    if cle != 'id' and val is not None:
+                        return float(val)
+                return np.nan
+            v = np.array([valeur(f['properties'])
                           for f in sorted(res, key=lambda f: f['properties']['id'])], dtype=float)
         except Exception as e:
             print(f'  asset CIRAD {role} introuvable ou illisible : {str(e)[:90]}')
             continue
-        v[(v == -9999) | ((v == 0) & (role != 'awc'))] = np.nan   # absence de donnée éventuelle
+        v[(v == -9999) | (v == 0) & (role != 'awc')] = np.nan   # absence de donnée éventuelle
         if UNITES_ASSETS[role] == '%vol' and np.isfinite(v).any() and np.nanmax(v) <= 1.0:
             v = v * 100.0
         brut[role] = v
-        part = float(np.isfinite(v).mean()) * 100.0
         mediane = float(np.nanmedian(v)) if np.isfinite(v).any() else float('nan')
-        print(f'  CIRAD {role} : médiane {mediane:.2f}, pixels valides {part:.0f} % '
-              f'({int(np.isfinite(v).sum())}/{len(v)})')
+        print(f'  CIRAD {role} : médiane {mediane:.2f}, '
+              f'valeurs absentes {int(np.isnan(v).sum())}/{len(v)}')
     return pd.DataFrame(brut) if brut else None
 
 
@@ -312,20 +301,19 @@ def construire_classes(df, colonne):
                             'max': round(float(ru.quantile(0.9)), 1)},
             'points': int(len(c)),
             'texture_mediane': {k: round(float(c[k].median()), 1)
-                                for k in ('sable', 'limon', 'argile') if c[k].notna().any()},
+                                for k in ('sable', 'limon', 'argile')},
         }
     return sols
 
 
 def main():
     ee = init_ee()
-    print(f'Grille : {len(POINTS)} points, un tous les {PAS * 111:.1f} km environ')
     df = ru_rosetta(tableau_isdasoil(lire_isdasoil(ee)))
     print('\nCarte du CIRAD (assets Earth Engine) :')
     c = lire_assets_cirad(ee)
     if c is not None and not c.notna().any().any():
-        print('ATTENTION : les assets du CIRAD sont lisibles mais sans aucune valeur aux points '
-              '(zone non couverte ou pixels masqués).')
+        print('ATTENTION : les assets du CIRAD sont lisibles mais sans aucune valeur aux 81 points '
+              '(zone non couverte ou pixels masqués). Voir le diagnostic proposé.')
         c = None
     if c is None:
         c = valeurs_cirad()
@@ -339,7 +327,7 @@ def main():
         colonne = 'ru_cirad_mm_m'
         source = 'Carte du CIRAD (Lavarenne et Leroux, 2024), lue dans Earth Engine'
         commun = df.dropna(subset=['ru_rosetta_mm_m', 'ru_cirad_mm_m'])
-        print(f'\nContrôle de la réplication sur {len(commun)} points communs :')
+        print(f'\nContrôle de ma réplication sur {len(commun)} points communs :')
         if len(commun) >= 5:
             print('  corrélation :', round(float(commun[['ru_rosetta_mm_m', 'ru_cirad_mm_m']]
                                                  .corr().iloc[0, 1]), 2))
@@ -360,10 +348,9 @@ def main():
           '| limon', round(float(df['limon'].median()), 1),
           '| argile', round(float(df['argile'].median()), 1))
     sols = construire_classes(df, colonne)
-    n_classes = int(df[colonne].notna().sum())
     with open('sols_kaolack.json', 'w', encoding='utf-8') as f:
         json.dump({'sols': sols,
-                   'methode': f'{source} ; terciles de la réserve utile sur {n_classes} points '
+                   'methode': f'{source} ; terciles de la réserve utile sur {len(df)} points '
                               'autour de Kaolack ; FC à -30 kPa, PWP à -1500 kPa',
                    'sources': ['iSDAsoil (Hengl et al., 2021)',
                                'Rosetta3 (Zhang et Schaap, 2017)',

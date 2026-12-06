@@ -2,32 +2,32 @@
   "sols": {
     "sableux": {
       "ru_mm_par_m": {
-        "min": 70.8,
-        "central": 78.2,
-        "max": 88.0
+        "min": 77.1,
+        "central": 88.0,
+        "max": 100.1
       },
-      "points": 209,
+      "points": 27,
       "texture_mediane": {
-        "sable": 77.0,
-        "limon": 9.0,
-        "argile": 11.0
+        "sable": 76.0,
+        "limon": 10.0,
+        "argile": 12.0
       }
     },
     "fin": {
       "ru_mm_par_m": {
-        "min": 131.9,
-        "central": 142.8,
-        "max": 159.8
+        "min": 134.9,
+        "central": 146.7,
+        "max": 153.9
       },
-      "points": 209,
+      "points": 27,
       "texture_mediane": {
-        "sable": 60.0,
-        "limon": 20.0,
-        "argile": 23.5
+        "sable": 58.0,
+        "limon": 20.5,
+        "argile": 25.0
       }
     }
   },
-  "methode": "Carte du CIRAD (Lavarenne et Leroux, 2024), lue dans Earth Engine ; terciles de la réserve utile sur 625 points autour de Kaolack ; FC à -30 kPa, PWP à -1500 kPa",
+  "methode": "Carte du CIRAD (Lavarenne et Leroux, 2024), lue dans Earth Engine ; terciles de la réserve utile sur 81 points autour de Kaolack ; FC à -30 kPa, PWP à -1500 kPa",
   "sources": [
     "iSDAsoil (Hengl et al., 2021)",
     "Rosetta3 (Zhang et Schaap, 2017)",
