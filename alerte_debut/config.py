@@ -8,3 +8,49 @@ PROFILS = {
 PROFIL_ACTIF = "anacim"
 
 KAOLACK = {"lat": 14.15, "lon": -16.07}  # approximatif
+
+# ---------------------------------------------------------------------------
+# Modèle de fenêtre de semis (arachide, Kaolack)
+# ---------------------------------------------------------------------------
+# Faux départ : GTP/ANACIM 2024 (>20 mm, puis pause de 20 jours ou plus dans les 30 jours).
+FAUX_DEPART = {"pause_jours": 20, "fenetre_jours": 30}
+
+# Fin de saison : GTP/ANACIM 2024, p. 16 (légende de la figure 8) : dernière pluie > 1 mm
+# suivie d'une pause d'au moins deux décades, à partir du 15 septembre.
+# La clause « dans les trente jours qui suivent » est ambiguë : elle n'est pas appliquée.
+FIN_SAISON = {"debut": "09-15", "pause_jours": 20}
+
+# Choix de décision (non issus d'une source) : part des années où le semis réussit.
+SEUILS_CONSEIL = {"ideale": 0.95, "tolerable": 0.80}
+
+# Période étudiée et dates de semis testées (jour-mois).
+ANNEES_ETUDE = (1984, 2025)   # ET0 disponible dès 1984 (rayonnement NASA POWER)
+DATES_SEMIS = ("06-01", "08-31")
+
+# Cycles : base de données variétale (ISRA). Clé -> (libellé, durée en jours).
+VARIETES = {
+    "fleur11_90": ("Fleur 11 (90 j)", 90),
+    "fleur11_95": ("Fleur 11 (95 j)", 95),
+    "7333_105": ("73-33 (105 j)", 105),
+    "7333_110": ("73-33 (110 j)", 110),
+}
+
+# Stock d'eau du sol (information « date d'épuisement »).
+#  - réserve utile : carte CIRAD (Lavarenne et Leroux 2024) + iSDAsoil, valeur centrale
+#  - couche : FAO, profondeur racinaire au stade initial
+#  - Kc ini 0,4 et Kc fin 0,60 : FAO-56, tableau 12
+#  - stock initial nul au 1er mai et ruissellement nul : hypothèses
+STOCK = {
+    "ru_mm_par_m": {"sableux": 88.0, "fin": 146.7},
+    "couche_m": 0.25,
+    "kc_ini": 0.4,
+    "kc_fin": 0.60,
+    "stock_initial_mm": 0.0,
+}
+
+# Fichiers de données et de sortie.
+FICHIERS = {
+    "pluie": "pluies_kaolack_chirps.csv",
+    "et0": "et0_kaolack.csv",
+    "fenetres": "alerte_debut/fenetres_kaolack.json",
+}

@@ -97,6 +97,8 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
     telephone = models.CharField(
         max_length=13,
         unique=True,
+        null=True,
+        blank=True,
         validators=[
             RegexValidator(
                 regex=r"^\+221\d{9}$",
@@ -104,6 +106,7 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
             )
         ]
     )
+   
 
     # Gestion du compte
     is_active = models.BooleanField(
@@ -132,6 +135,10 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
     ]
 
     EMAIL_FIELD = "email"
+    def save(self, *args, **kwargs):
+        # Un numéro vide devient NULL, pour éviter les faux doublons
+        self.telephone = self.telephone or None
+        super().save(*args, **kwargs)
 
     # Représentation de l'utilisateur
     def __str__(self):
