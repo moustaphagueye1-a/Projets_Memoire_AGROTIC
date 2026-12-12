@@ -22,9 +22,12 @@ async function request(path, body, method = body ? 'POST' : 'GET', base = API) {
 }
 
 export const getUser = () => request('/user/')
+
 export const login = (email, password) => request('/login/', { email, password })
-export const register = ({ prenom, nom, telephone, email, password }) =>
-  request('/registration/', {
+
+// L'inscription ne pose pas les cookies JWT : on connecte donc l'utilisateur juste après
+export const register = async ({ prenom, nom, telephone, email, password }) => {
+  await request('/registration/', {
     prenom,
     nom,
     telephone,
@@ -32,6 +35,9 @@ export const register = ({ prenom, nom, telephone, email, password }) =>
     password1: password,
     password2: password,
   })
+  return login(email, password) // le login pose les cookies
+}
+
 export const googleLogin = (token) => request('/google/', { access_token: token })
 export const logout = () => request('/logout/', undefined, 'POST')
 
@@ -41,5 +47,7 @@ export const getZone = (lat, lon) =>
 
 // Une donnée générale (meteo, pluviometrie, sol, nasa) ou une fonction (semis), appelée à la demande
 const position = (lat, lon) => `?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`
-export const getDonnee = (nom, lat, lon) => request(`/donnees/${nom}/${position(lat, lon)}`, undefined, 'GET', ROOT)
-export const getFonction = (nom, lat, lon) => request(`/fonctions/${nom}/${position(lat, lon)}`, undefined, 'GET', ROOT)
+export const getDonnee = (nom, lat, lon) =>
+  request(`/donnees/${nom}/${position(lat, lon)}`, undefined, 'GET', ROOT)
+export const getFonction = (nom, lat, lon) =>
+  request(`/fonctions/${nom}/${position(lat, lon)}`, undefined, 'GET', ROOT)
