@@ -22,6 +22,18 @@ class CustomRegisterSerializer(RegisterSerializer):
         if Utilisateur.objects.filter(telephone=value).exists():
             raise serializers.ValidationError("Ce numéro est déjà utilisé.")
         return value
+    def validate_email(self, value):
+        # L'email doit être unique (insensible à la casse)
+        email = super().validate_email(value)
+        if Utilisateur.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError("Cette adresse e-mail est déjà utilisée.")
+        return email
+
+    
+    
+    
+
+    
 
     def save(self, request):
         # Crée l'utilisateur (email + mot de passe) via allauth
