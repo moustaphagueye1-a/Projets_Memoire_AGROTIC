@@ -11,8 +11,8 @@ FORECAST = "https://api.open-meteo.com/v1/forecast"
 MARGE_JOURS = 10  # derniers jours pris dans l'API de prévision (délai de l'archive)
 
 
-def _params():
-    return {"latitude": KAOLACK["lat"], "longitude": KAOLACK["lon"],
+def _params(lat=KAOLACK["lat"], lon=KAOLACK["lon"]):
+    return {"latitude": lat, "longitude": lon,
             "daily": "precipitation_sum", "timezone": "Africa/Dakar"}
 
 
@@ -23,17 +23,17 @@ def _vers_serie(data: dict) -> pd.Series:
     return s.dropna()
 
 
-def pluies_historique(debut: str, fin: str) -> pd.Series:
-    """Archive ERA5 : debut et fin au format YYYY-MM-DD."""
-    r = requests.get(ARCHIVE, params={**_params(), "start_date": debut,
+def pluies_historique(debut: str, fin: str, lat=KAOLACK["lat"], lon=KAOLACK["lon"]) -> pd.Series:
+    """Archive ERA5 : debut et fin au format YYYY-MM-DD. Kaolack par défaut."""
+    r = requests.get(ARCHIVE, params={**_params(lat, lon), "start_date": debut,
                                       "end_date": fin}, timeout=60)
     r.raise_for_status()
     return _vers_serie(r.json())
 
 
-def pluies_recentes() -> pd.Series:
+def pluies_recentes(lat=KAOLACK["lat"], lon=KAOLACK["lon"]) -> pd.Series:
     """Pluies du 1er mai à hier (archive + derniers jours de l'API prévision)."""
-    cle = "pluies_kaolack_recentes"
+    cle = f"pluies_recentes_{lat:.2f}_{lon:.2f}"
     s = cache.get(cle)
     if s is not None:
         return s
@@ -44,9 +44,9 @@ def pluies_recentes() -> pd.Series:
 
     morceaux = []
     if fin_archive >= debut:
-        morceaux.append(pluies_historique(debut.isoformat(), fin_archive.isoformat()))
+        morceaux.append(pluies_historique(debut.isoformat(), fin_archive.isoformat(), lat, lon))
 
-    r = requests.get(FORECAST, params={**_params(), "past_days": MARGE_JOURS,
+    r = requests.get(FORECAST, params={**_params(lat, lon), "past_days": MARGE_JOURS,
                                        "forecast_days": 1}, timeout=60)
     r.raise_for_status()
     recent = _vers_serie(r.json())

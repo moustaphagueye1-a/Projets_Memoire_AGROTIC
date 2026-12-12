@@ -31,7 +31,11 @@ SECRET_KEY = 'django-insecure-0&0$9osw0^h36+bk8rd180m4=gl7&n99hpx4&&gjz^l15b03w1
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    '192.168.1.165',
+]
 
 
 # Application definition
@@ -121,7 +125,11 @@ MIDDLEWARE = [
      # ... existing middleware ...
     'allauth.account.middleware.AccountMiddleware',
 ]
-CORS_ALLOWED_ORIGINS = ['http://localhost:5173']
+CORS_ALLOWED_ORIGINS = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://192.168.1.165:5173',
+]
 CORS_ALLOW_CREDENTIALS = True
 
 
