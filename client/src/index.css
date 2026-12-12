@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #14532D;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #DCFCE7;
+  --color-on-primary-container: #14532D;
+  --color-secondary-green: #16A34A;
+  --color-secondary: #006E2D;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #C5FFC8;
+  --color-on-secondary-container: #003914;
+  --color-warning: #EAB308;
+  --color-on-warning: #251A00;
+  --color-warning-container: #FFEFD3;
+  --color-on-warning-container: #5A4300;
+  --color-danger: #DC2626;
+  --color-on-danger: #FFFFFF;
+  --color-danger-container: #FFDAD6;
+  --color-on-danger-container: #93000B;
+  --color-surface: #F8FAF7;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #F1F5EF;
+  --color-surface-container: #EAF3E8;
+  --color-surface-container-high: #DCE5DA;
+  --color-on-surface: #17211B;
+  --color-on-surface-variant: #647067;
+  --color-outline: #6E7A71;
+  --color-outline-variant: #DCE5DA;
+
+  --font-display: "Plus Jakarta Sans", sans-serif;
+  --font-headline: "Plus Jakarta Sans", sans-serif;
+  --font-title: "Plus Jakarta Sans", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+  --font-label: "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+  --spacing-page-margin: 16px;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+.material-symbols-filled {
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

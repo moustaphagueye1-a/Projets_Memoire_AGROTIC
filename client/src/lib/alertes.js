@@ -1,0 +1,48 @@
+import { fr, jourMois } from '../components/Cartes.jsx'
+
+// Alertes déduites des données et fonctions qu'elles déclarent dans le catalogue (voir « alertes »).
+// Chaque règle ne s'applique que si sa donnée est disponible : une panne n'empêche pas les autres.
+export function construireAlertes({ meteo, pluviometrie }, { semis }) {
+  const liste = []
+
+  if (semis?.ok) {
+    if (semis.etat === 'faux_depart') {
+      liste.push({ niveau: 'warning', icone: 'warning', titre: 'Faux départ détecté', texte: semis.message })
+    } else if (semis.etat === 'semis_possible' || semis.etat === 'saison_confirmee') {
+      liste.push({
+        niveau: 'success',
+        icone: 'grass',
+        titre: semis.message,
+        texte: semis.debut ? `Pluie utile du ${jourMois(semis.debut)}.` : '',
+      })
+    }
+  }
+
+  if (pluviometrie?.ok) {
+    const hier = pluviometrie.pluies.at(-2)
+    if (hier && hier.mm >= 10) {
+      liste.push({ niveau: 'success', icone: 'rainy', titre: `Pluie hier : ${fr(hier.mm)} mm`, texte: 'Relevé sur votre zone.' })
+    }
+    if (semis?.ok && semis.etat !== 'hors_saison' && pluviometrie.jours_secs >= 7) {
+      liste.push({
+        niveau: 'warning',
+        icone: 'sunny',
+        titre: `Pause sèche de ${pluviometrie.jours_secs} jours`,
+        texte: 'Attendez la prochaine pluie utile avant de semer.',
+      })
+    }
+  }
+
+  if (meteo?.ok) {
+    const forte = meteo.previsions.find((p) => p.mm >= 20)
+    if (forte) {
+      liste.push({
+        niveau: 'warning',
+        icone: 'thunderstorm',
+        titre: `Forte pluie annoncée le ${jourMois(forte.date)}`,
+        texte: `${fr(forte.mm)} mm prévus (probabilité ${fr(forte.proba, 0)} %).`,
+      })
+    }
+  }
+  return liste
+}

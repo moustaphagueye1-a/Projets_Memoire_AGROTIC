@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test connexion Google</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+    button { padding: 10px 16px; margin: 4px 8px 4px 0; font-size: 15px; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 12px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Test connexion Google</h1>
+
+  <button id="btn-google">Se connecter avec Google</button>
+  <button id="btn-user">Qui suis-je ? (/api/auth/user/)</button>
+  <button id="btn-logout">Déconnexion</button>
+
+  <h3>Résultat</h3>
+  <pre id="result">En attente…</pre>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    const API = "http://localhost:8000/api/auth";
+    const GOOGLE_CLIENT_ID = "563642184811-6beu9kdpbs04qi4ne0uqf7pbhq7p09e7.apps.googleusercontent.com";
+    const out = document.getElementById("result");
+
+    function show(title, data) {
+      out.textContent = title + "\n\n" + JSON.stringify(data, null, 2);
+    }
+
+    // 1. Google renvoie un access_token, envoyé ensuite à Django
+    document.getElementById("btn-google").addEventListener("click", () => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: "openid email profile",
+        callback: async (resp) => {
+          if (resp.error) return show("Erreur Google", resp);
+          try {
+            const r = await fetch(API + "/google/", {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ access_token: resp.access_token }),
+            });
+            show("Réponse Django (HTTP " + r.status + ")", await r.json());
+          } catch (e) {
+            show("Erreur réseau (CORS ? serveur lancé ?)", String(e));
+          }
+        },
+      });
+      client.requestAccessToken();
+    });
+
+    // 2. Vérifie que le cookie JWT est bien accepté par Django
+    document.getElementById("btn-user").addEventListener("click", async () => {
+      try {
+        const r = await fetch(API + "/user/", { credentials: "include" });
+        show("Utilisateur connecté (HTTP " + r.status + ")", await r.json());
+      } catch (e) {
+        show("Erreur réseau", String(e));
+      }
+    });
+
+    // 3. Déconnexion (supprime les cookies)
+    document.getElementById("btn-logout").addEventListener("click", async () => {
+      try {
+        const r = await fetch(API + "/logout/", { method: "POST", credentials: "include" });
+        show("Déconnexion (HTTP " + r.status + ")", await r.json());
+      } catch (e) {
+        show("Erreur réseau", String(e));
+      }
+    });
+  </script>
+</body>
+</html>
