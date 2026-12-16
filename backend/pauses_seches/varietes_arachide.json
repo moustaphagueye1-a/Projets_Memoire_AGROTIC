@@ -1,0 +1,139 @@
+{
+ "source": "Catalogue officiel des espèces et des variétés cultivées au Sénégal",
+ "regle": "Cycle retenu : la valeur haute de l'intervalle du catalogue.",
+ "varietes": [
+  {
+   "nom": "28-206",
+   "cycle_min": 120,
+   "cycle_max": 120,
+   "resistance_secheresse": "absente",
+   "zones": "Nioro, Casamance, Sénégal oriental"
+  },
+  {
+   "nom": "756-A",
+   "cycle_min": 125,
+   "cycle_max": 125,
+   "resistance_secheresse": "absente",
+   "zones": "Casamance"
+  },
+  {
+   "nom": "55-437",
+   "cycle_min": 90,
+   "cycle_max": 90,
+   "resistance_secheresse": "présente",
+   "zones": "Thiès, Diourbel"
+  },
+  {
+   "nom": "57-313",
+   "cycle_min": 125,
+   "cycle_max": 125,
+   "resistance_secheresse": "absente",
+   "zones": "Sud Tambacounda, Bakel"
+  },
+  {
+   "nom": "57-422",
+   "cycle_min": 105,
+   "cycle_max": 110,
+   "resistance_secheresse": "absente",
+   "zones": "Nioro, Casamance, Sénégal oriental"
+  },
+  {
+   "nom": "69-101",
+   "cycle_min": 125,
+   "cycle_max": 125,
+   "resistance_secheresse": "absente",
+   "zones": "Casamance, Sénégal oriental"
+  },
+  {
+   "nom": "73-27",
+   "cycle_min": 120,
+   "cycle_max": 125,
+   "resistance_secheresse": "absente",
+   "zones": "Casamance, Sénégal oriental"
+  },
+  {
+   "nom": "73-28",
+   "cycle_min": 120,
+   "cycle_max": 125,
+   "resistance_secheresse": "absente",
+   "zones": "Casamance, Sénégal oriental"
+  },
+  {
+   "nom": "73-30",
+   "cycle_min": 95,
+   "cycle_max": 95,
+   "resistance_secheresse": "présente",
+   "zones": "non précisée (pluviale)"
+  },
+  {
+   "nom": "73-33",
+   "cycle_min": 105,
+   "cycle_max": 110,
+   "resistance_secheresse": "présente",
+   "zones": "Sud Thiès, Kaolack, Fatick, Sénégal oriental"
+  },
+  {
+   "nom": "GC 8-35",
+   "cycle_min": 80,
+   "cycle_max": 80,
+   "resistance_secheresse": "présente",
+   "zones": "Louga, Thiès, Diourbel"
+  },
+  {
+   "nom": "Fleur 11",
+   "cycle_min": 90,
+   "cycle_max": 90,
+   "resistance_secheresse": "présente",
+   "zones": "Fleuve, Thiès, Diourbel, nord de Fatick et de Kaolack"
+  },
+  {
+   "nom": "78-937",
+   "cycle_min": 75,
+   "cycle_max": 75,
+   "resistance_secheresse": "présente",
+   "zones": "Fleuve, Louga, Thiès"
+  },
+  {
+   "nom": "55-33",
+   "cycle_min": 80,
+   "cycle_max": 80,
+   "resistance_secheresse": "présente",
+   "zones": "Louga, Thiès, Diourbel, Fatick, Kaolack"
+  },
+  {
+   "nom": "SRV 1-19",
+   "cycle_min": 90,
+   "cycle_max": 90,
+   "resistance_secheresse": "présente",
+   "zones": "Louga, Thiès, Diourbel"
+  },
+  {
+   "nom": "73-9-11",
+   "cycle_min": 80,
+   "cycle_max": 80,
+   "resistance_secheresse": "non renseignée",
+   "zones": "Louga, Thiès, Diourbel"
+  },
+  {
+   "nom": "GH 119-20",
+   "cycle_min": 110,
+   "cycle_max": 110,
+   "resistance_secheresse": "absente",
+   "zones": "Casamance, Sénégal oriental"
+  },
+  {
+   "nom": "PC 79-79",
+   "cycle_min": 120,
+   "cycle_max": 120,
+   "resistance_secheresse": "absente",
+   "zones": "Sud Tambacounda, Bakel"
+  },
+  {
+   "nom": "H 75-0",
+   "cycle_min": 120,
+   "cycle_max": 120,
+   "resistance_secheresse": "absente",
+   "zones": "Fleuve, Casamance, Sénégal oriental"
+  }
+ ]
+}

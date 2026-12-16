@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     'alerte_debut',
     # Application pour les alertes de recolte
     'alerte_recolte',
+    'pauses_seches',
 ]
 # Add at the bottom
 

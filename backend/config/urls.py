@@ -15,5 +15,6 @@ urlpatterns = [
     path('api/donnees/<str:nom>/', DonneeView.as_view()),
     path('api/fonctions/<str:nom>/', FonctionView.as_view()),
     path('api/recolte/', include('alerte_recolte.urls')),
+    path('api/pauses/', include('pauses_seches.urls')),
     
 ]
