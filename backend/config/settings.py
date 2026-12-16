@@ -68,7 +68,9 @@ INSTALLED_APPS = [
      # CORS
     'corsheaders',
     # Application pour les alertes de debut
-    'alerte_debut'
+    'alerte_debut',
+    # Application pour les alertes de recolte
+    'alerte_recolte',
 ]
 # Add at the bottom
 

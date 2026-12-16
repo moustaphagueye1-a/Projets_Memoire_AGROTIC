@@ -14,4 +14,6 @@ urlpatterns = [
     path('api/zone/', ZoneView.as_view()),
     path('api/donnees/<str:nom>/', DonneeView.as_view()),
     path('api/fonctions/<str:nom>/', FonctionView.as_view()),
+    path('api/recolte/', include('alerte_recolte.urls')),
+    
 ]

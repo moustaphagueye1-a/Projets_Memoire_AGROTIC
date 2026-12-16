@@ -1,0 +1,36 @@
+{
+  "sols": {
+    "sableux": {
+      "ru_mm_par_m": {
+        "min": 103.1,
+        "central": 103.6,
+        "max": 104.2
+      },
+      "points": 8,
+      "texture_mediane": {
+        "sable": 74.5,
+        "limon": 9.5,
+        "argile": 16.0
+      }
+    },
+    "fin": {
+      "ru_mm_par_m": {
+        "min": 109.2,
+        "central": 111.6,
+        "max": 116.4
+      },
+      "points": 8,
+      "texture_mediane": {
+        "sable": 55.5,
+        "limon": 20.0,
+        "argile": 24.5
+      }
+    }
+  },
+  "methode": "iSDAsoil 20-50 cm + Rosetta3 (méthode de Lavarenne et Leroux, 2024) sur 81 points autour de Kaolack ; FC à -30 kPa, PWP à -1500 kPa",
+  "sources": [
+    "iSDAsoil (Hengl et al., 2021)",
+    "Rosetta3 (Zhang et Schaap, 2017)",
+    "Lavarenne et Leroux (2024), EJSS 75(2)"
+  ]
+}
