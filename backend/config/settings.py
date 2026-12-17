@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     # Application pour les alertes de recolte
     'alerte_recolte',
     'pauses_seches',
+    "exploitation",
 ]
 # Add at the bottom
 
