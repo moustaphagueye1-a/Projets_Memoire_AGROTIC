@@ -173,3 +173,20 @@ def evaluer_alerte(jours, aujourdhui, semis, cycle):
     return {"etat": etat, "message": message, "periode_sensible": sensible,
             "date_stress": concerne.date.isoformat() if concerne else None,
             "previsions_disponibles": len(suite)}
+
+
+def wrsi(jours, semis, cycle, aujourdhui):
+    """Indice WRSI de la campagne : eau réellement consommée / eau demandée par la culture.
+
+    WRSI = somme des ETa / somme des ETc, du semis à aujourd'hui (ou à la date de récolte prévue si le
+    cycle est fini). Seuls les jours observés comptent, pas les prévisions. Entre 0 et 1 :
+    1 = la culture n'a jamais manqué d'eau (classes FEWS NET dans alerte_recolte.config).
+    Renvoie {"valeur", "jours", "au"} ; valeur est None tant qu'aucun jour ne compte.
+    """
+    fin = min(aujourdhui, semis + timedelta(days=cycle))
+    retenus = [x for x in jours if semis <= x.date <= fin]
+    demande = sum(x.etc for x in retenus)
+    if not retenus or demande <= 0:
+        return {"valeur": None, "jours": len(retenus), "au": fin.isoformat()}
+    return {"valeur": round(max(0.0, min(1.0, sum(x.eta for x in retenus) / demande)), 3),
+            "jours": len(retenus), "au": fin.isoformat()}

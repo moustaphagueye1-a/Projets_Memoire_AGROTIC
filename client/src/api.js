@@ -43,3 +43,20 @@ export const getZone = (lat, lon) =>
 const position = (lat, lon) => `?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`
 export const getDonnee = (nom, lat, lon) => request(`/donnees/${nom}/${position(lat, lon)}`, undefined, 'GET', ROOT)
 export const getFonction = (nom, lat, lon) => request(`/fonctions/${nom}/${position(lat, lon)}`, undefined, 'GET', ROOT)
+
+// Récolte : le résultat dépend de la culture de l'agriculteur (date de semis, cycle de la variété)
+// Exploitation de l'agriculteur : variétés (catalogue), parcelles et campagnes enregistrées en base
+const EXPLOITATION = '/exploitation'
+export const getVarietes = () => request(`${EXPLOITATION}/varietes/?culture=arachide`, undefined, 'GET', ROOT)
+export const getParcelles = () => request(`${EXPLOITATION}/parcelles/`, undefined, 'GET', ROOT)
+export const creerParcelle = (nom, lat, lon) =>
+  request(`${EXPLOITATION}/parcelles/`, { nom, latitude: lat, longitude: lon }, 'POST', ROOT)
+export const supprimerParcelle = (id) => request(`${EXPLOITATION}/parcelles/${id}/`, undefined, 'DELETE', ROOT)
+export const getCampagnes = (parcelleId) => request(`${EXPLOITATION}/campagnes/?parcelle=${parcelleId}`, undefined, 'GET', ROOT)
+export const creerCampagne = (donnees) => request(`${EXPLOITATION}/campagnes/`, donnees, 'POST', ROOT)
+export const modifierCampagne = (id, donnees) => request(`${EXPLOITATION}/campagnes/${id}/`, donnees, 'PATCH', ROOT)
+export const terminerCampagneApi = (id) => request(`${EXPLOITATION}/campagnes/${id}/terminer/`, {}, 'POST', ROOT)
+
+// Récolte et pauses sèches d'une campagne enregistrée : position, semis, cycle et variété viennent de la base
+export const getRecolte = (campagneId) => request(`/recolte/?campagne=${campagneId}`, undefined, 'GET', ROOT)
+export const getPauses = (campagneId) => request(`/pauses/?campagne=${campagneId}`, undefined, 'GET', ROOT)

@@ -1,3 +1,4 @@
+import logging
 from datetime import date
 
 from rest_framework import status
@@ -6,9 +7,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from alerte_debut.zone import appeler  # météo et pluviométrie d'une position (avec cache)
+from exploitation.acces import campagne_de, position_de
+from pauses_seches import suivi
 
 from .config import CYCLE_MAX_JOURS, CYCLE_MIN_JOURS
 from .regles import evaluer_recolte
+
+log = logging.getLogger(__name__)
 
 
 def _position(request):
@@ -25,24 +30,33 @@ def _position(request):
 
 
 class RecolteView(APIView):
-    """GET /api/recolte/?lat=..&lon=..&semis=AAAA-MM-JJ&cycle=90 : statut de la récolte et conseil.
+    """GET /api/recolte/?campagne=<id> : statut de la récolte et conseil pour une campagne enregistrée.
 
-    Le résultat dépend de la culture de l'agriculteur (date de semis, cycle) et pas seulement
-    de la position : c'est pourquoi la route est à part de /api/fonctions/.
-    Provisoire : semis et cycle viendront de la campagne enregistrée en base.
+    Position, date de semis, cycle et variété viennent de la campagne en base ; le WRSI vient du bilan
+    hydrique (pauses sèches). Ancien mode, sans base : ?lat=..&lon=..&semis=AAAA-MM-JJ&cycle=90
+    (+ &variete=<nom du catalogue> pour obtenir le WRSI).
     """
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        position = _position(request)
-        if isinstance(position, Response):
-            return position
-        try:
-            semis = date.fromisoformat(request.query_params["semis"])
-            cycle = int(request.query_params["cycle"])
-        except (KeyError, ValueError):
-            return Response({"detail": "Les paramètres semis (AAAA-MM-JJ) et cycle (jours) "
-                                       "sont obligatoires."}, status=status.HTTP_400_BAD_REQUEST)
+        campagne = None
+        if "campagne" in request.query_params:
+            campagne = campagne_de(request)
+            if isinstance(campagne, Response):
+                return campagne
+            position, semis, cycle = position_de(campagne), campagne.date_semis, campagne.cycle_jours
+            variete = campagne.variete.nom
+        else:
+            position = _position(request)
+            if isinstance(position, Response):
+                return position
+            try:
+                semis = date.fromisoformat(request.query_params["semis"])
+                cycle = int(request.query_params["cycle"])
+            except (KeyError, ValueError):
+                return Response({"detail": "Les paramètres semis (AAAA-MM-JJ) et cycle (jours) "
+                                           "sont obligatoires."}, status=status.HTTP_400_BAD_REQUEST)
+            variete = request.query_params.get("variete")
         if semis > date.today() or not CYCLE_MIN_JOURS <= cycle <= CYCLE_MAX_JOURS:
             return Response({"detail": f"Date de semis dans le futur ou cycle hors limites "
                                        f"({CYCLE_MIN_JOURS} à {CYCLE_MAX_JOURS} jours)."},
@@ -51,6 +65,19 @@ class RecolteView(APIView):
         meteo = appeler("meteo", *position)
         if not (pluvio.get("ok") and meteo.get("ok")):
             return Response({"ok": False, "erreur": "Météo indisponible pour le moment."})
-        # wrsi=None tant que le bilan hydrique (pauses sèches) n'est pas branché
-        return Response({"ok": True, **evaluer_recolte(semis, cycle, pluvio["pluie_jour"],
-                                                       meteo["previsions"], wrsi=None)})
+        return Response({"ok": True, **evaluer_recolte(semis, cycle, pluvio["pluie_jour"], meteo["previsions"],
+                                                       wrsi=self._wrsi(campagne, variete, position, semis, cycle))})
+
+    @staticmethod
+    def _wrsi(campagne, variete, position, semis, cycle):
+        """WRSI de la campagne, ou None : sans variété connue ou si le bilan hydrique est indisponible,
+        la récolte donne quand même son conseil, sans la condition sur l'eau."""
+        if campagne is not None and campagne.statut == "terminee" and campagne.wrsi_final is not None:
+            return campagne.wrsi_final
+        if not variete:
+            return None
+        try:
+            return suivi.wrsi_campagne(*position, variete, semis, cycle, date.today())
+        except Exception:  # panne de données : on ne bloque jamais le conseil de récolte
+            log.exception("WRSI indisponible")
+            return None

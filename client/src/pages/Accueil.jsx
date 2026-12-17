@@ -49,8 +49,8 @@ export default function Accueil({ user, position, lieu, alertes, aller, onChange
   const [reglage, setReglage] = useState(false)
 
   return (
-    <div className="max-w-2xl mx-auto px-4 pt-4 pb-24 flex flex-col gap-4">
-      <header className="flex items-center justify-between gap-3">
+    <div className="max-w-2xl lg:max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 lg:px-8 pt-4 lg:pt-8 pb-24 lg:pb-10 flex flex-col gap-4 xl:grid xl:grid-cols-12 xl:gap-6 xl:items-start">
+      <header className="flex items-center justify-between gap-3 xl:col-span-12">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-11 h-11 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold shrink-0 uppercase">
             {prenom[0]}
@@ -77,7 +77,7 @@ export default function Accueil({ user, position, lieu, alertes, aller, onChange
       </header>
 
       {/* Tableau de bord : seulement les données que l'utilisateur a choisies */}
-      <section aria-label="Mon tableau de bord" className="flex flex-col gap-4">
+      <section aria-label="Mon tableau de bord" className="flex flex-col gap-4 xl:col-span-7">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-headline text-[15px] font-semibold">Mon tableau de bord</h2>
           <button
@@ -101,52 +101,55 @@ export default function Accueil({ user, position, lieu, alertes, aller, onChange
         ))}
       </section>
 
-      <CarteSemis position={position} aller={aller} />
+      {/* Colonne de droite sur grand écran (1280 px et plus) ; sur téléphone, la suite de la page, dans le même ordre */}
+      <div className="flex flex-col gap-4 xl:col-span-5">
+        <CarteSemis position={position} aller={aller} />
 
-      <button
-        onClick={() => aller('assistant')}
-        className="text-left bg-surface-container-lowest border border-secondary-green rounded-2xl p-3 flex items-center gap-3"
-      >
-        <span className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
-          <Icone nom="psychiatry" />
-        </span>
-        <span className="flex-1 min-w-0">
-          <span className="flex items-center gap-2 text-sm font-semibold">
-            Agri-Assistant
-            <span className="px-1.5 rounded bg-primary text-on-primary text-[10px]">IA</span>
+        <button
+          onClick={() => aller('assistant')}
+          className="text-left bg-surface-container-lowest border border-secondary-green rounded-2xl p-3 flex items-center gap-3"
+        >
+          <span className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <Icone nom="psychiatry" />
           </span>
-          <span className="block text-xs text-on-surface-variant">Posez vos questions sur vos cultures et sols</span>
-        </span>
-        <Icone nom="chevron_right" className="text-on-surface-variant" />
-      </button>
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              Agri-Assistant
+              <span className="px-1.5 rounded bg-primary text-on-primary text-[10px]">IA</span>
+            </span>
+            <span className="block text-xs text-on-surface-variant">Posez vos questions sur vos cultures et sols</span>
+          </span>
+          <Icone nom="chevron_right" className="text-on-surface-variant" />
+        </button>
 
-      <SituationAgricole position={position} />
+        <SituationAgricole position={position} />
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-headline text-[15px] font-semibold">Accès rapide</h2>
-        <div className="grid grid-cols-2 gap-2">
-          {RACCOURCIS.map((r) => (
-            <button
-              key={r.label}
-              onClick={() => aller(r.onglet, r.phase)}
-              className="min-h-14 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 flex items-center gap-3 text-sm font-semibold text-left"
-            >
-              <span className="w-9 h-9 rounded-lg bg-primary-container text-secondary-green flex items-center justify-center shrink-0">
-                <Icone nom={r.icone} className="text-[20px]" />
-              </span>
-              {r.label}
+        <section className="flex flex-col gap-2">
+          <h2 className="font-headline text-[15px] font-semibold">Accès rapide</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {RACCOURCIS.map((r) => (
+              <button
+                key={r.label}
+                onClick={() => aller(r.onglet, r.phase)}
+                className="min-h-14 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 flex items-center gap-3 text-sm font-semibold text-left"
+              >
+                <span className="w-9 h-9 rounded-lg bg-primary-container text-secondary-green flex items-center justify-center shrink-0">
+                  <Icone nom={r.icone} className="text-[20px]" />
+                </span>
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <div className="flex flex-col gap-2">
+          <Alertes liste={alertes.slice(0, 2)} />
+          {alertes.length > 2 && (
+            <button onClick={() => aller('alertes')} className="self-end text-sm font-semibold text-primary underline">
+              Tout voir
             </button>
-          ))}
+          )}
         </div>
-      </section>
-
-      <div className="flex flex-col gap-2">
-        <Alertes liste={alertes.slice(0, 2)} />
-        {alertes.length > 2 && (
-          <button onClick={() => aller('alertes')} className="self-end text-sm font-semibold text-primary underline">
-            Tout voir
-          </button>
-        )}
       </div>
     </div>
   )

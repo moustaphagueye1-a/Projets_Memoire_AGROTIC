@@ -113,6 +113,7 @@ def suivre(lat, lon, variete, semis, aujourdhui):
         "semis": semis.isoformat(), "recolte_prevue": recolte.isoformat(),
         "date": aujourdhui.isoformat(),
         "alerte": alerte,
+        "wrsi": pauses.wrsi(jours, semis, cycle, aujourdhui),
         "situation": situation,
         "jours": [{"date": x.date.isoformat(), "jas": x.jas, "pluie": round(x.pluie, 1),
                    "reserve": round(x.reserve, 1), "seuil_stress": round(x.seuil_stress, 1),
@@ -122,3 +123,14 @@ def suivre(lat, lon, variete, semis, aujourdhui):
                        "cn": round(cn), "source_cn": source_cn,
                        "source_meteo": "Open-Meteo (pluie et ET0)"},
     }
+
+
+def wrsi_campagne(lat, lon, nom, semis, cycle, aujourdhui):
+    """WRSI d'une campagne (valeur entre 0 et 1, ou None si le bilan hydrique est indisponible).
+
+    Utilisé par la récolte et à la clôture d'une campagne. Même calcul que `suivre` : un seul bilan.
+    """
+    try:
+        return suivre(lat, lon, {"nom": nom, "cycle_max": cycle}, semis, aujourdhui)["wrsi"]["valeur"]
+    except Indisponible:
+        return None

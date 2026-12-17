@@ -107,8 +107,42 @@ class TestMaturite(SimpleTestCase):
 
     def test_retard_apres_maturite(self):
         r = evaluer(date(2026, 10, 15), wrsi=0.90)
-        self.assertEqual(r["statut"], "maturite")
+        self.assertEqual(r["statut"], "retard")
         self.assertEqual(r["jours_depuis_maturite"], 16)
+
+
+class TestRetard(SimpleTestCase):
+    def test_limites_du_retard(self):
+        n, f = RECOLTE["retard_jours"], RECOLTE["fin_campagne_jours"]
+        self.assertEqual(evaluer(MATURITE + timedelta(days=n))["statut"], "maturite")
+        self.assertEqual(evaluer(MATURITE + timedelta(days=n + 1))["statut"], "retard")
+        self.assertEqual(evaluer(MATURITE + timedelta(days=f))["statut"], "retard")
+        self.assertEqual(evaluer(MATURITE + timedelta(days=f + 1))["statut"], "campagne_terminee")
+
+    def test_retard_jamais_bon_moment(self):
+        r = evaluer(date(2026, 10, 15), wrsi=0.90)
+        self.assertEqual(r["niveau"], "attention")
+        self.assertNotIn("Bon moment", r["message"])
+        self.assertIn("en retard de 16 jours", r["message"])
+        self.assertIn("aflatoxine", r["message"])
+
+    def test_retard_avec_pluie_annoncee(self):
+        r = evaluer(date(2026, 10, 15), mms=(12.0, 0.0, 0.0))
+        self.assertIn("premier créneau sec", r["message"])
+
+    def test_campagne_terminee_le_cas_de_decembre(self):
+        # Semis du 1er juillet, cycle de 90 jours, consulté le 16 décembre
+        r = evaluer(date(2026, 12, 16), wrsi=0.90)
+        self.assertEqual(r["statut"], "campagne_terminee")
+        self.assertNotEqual(r["niveau"], "bon")
+        self.assertNotIn("Bon moment", r["message"])
+        self.assertIn("campagne est sans doute terminée", r["message"])
+        self.assertEqual(r["jours_depuis_maturite"], 78)
+
+    def test_regle_expose_les_seuils(self):
+        r = evaluer(MATURITE)
+        self.assertEqual(r["regle"]["retard_jours"], RECOLTE["retard_jours"])
+        self.assertEqual(r["regle"]["fin_campagne_jours"], RECOLTE["fin_campagne_jours"])
 
 
 class TestEau(SimpleTestCase):

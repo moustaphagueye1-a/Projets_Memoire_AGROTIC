@@ -8,6 +8,14 @@ from alerte_debut.config import JOUR_SEC_MM
 RECOLTE = {
     # Maturité indicative = semis + cycle de la variété (catalogue ISRA 2012). Choix de décision :
     "avance_annonce_jours": 10,       # « la récolte approche » 10 jours avant la maturité
+    # Retard de récolte. Choix de décision, à valider : au-delà de `retard_jours` jours après la
+    # maturité, on ne dit plus « bon moment ». Valeur de départ : une récolte faite 10 jours après
+    # la maturité physiologique a donné environ 30 ppb d'aflatoxine contre moins de 10 ppb à temps
+    # (étude au Mozambique, Peanut/Groundnut Academy, Université de Géorgie).
+    "retard_jours": 10,
+    # Choix de décision, à valider : au-delà de `fin_campagne_jours` jours après la maturité, la
+    # campagne est considérée comme terminée (plants desséchés, gousses restées en terre).
+    "fin_campagne_jours": 30,
     # Jours secs voulus à partir de l'arrachage : CIRAD (Martin et al. 1999), 10 à 12 %
     # d'humidité en moins de quatre jours après le déterrage des gousses.
     "sechage_jours": 4,

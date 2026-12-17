@@ -28,6 +28,9 @@ export const DONNEES = {
 // « semis » est calculé par Django, qui lit lui-même les pluies de la saison.
 export const FONCTIONS = {
   semis: { donnees: ['pluviometrie'], fonctions: ['semis'] },
+  // La récolte lit aussi la pluie du jour et les prévisions (Django les appelle) et les affiche dans sa partie ;
+  // son résultat dépend de la campagne (semis, cycle) : voir lib/campagne.js.
+  recolte: { donnees: ['pluviometrie', 'meteo'], fonctions: [] },
   situation: { donnees: ['pluviometrie'], fonctions: ['semis'] },
   alertes: { donnees: ['meteo', 'pluviometrie'], fonctions: ['semis'] },
 }

@@ -4,8 +4,8 @@ import { Carte, Icone, Meteo, Nasa, Pluies, Previsions, Sol } from './Cartes.jsx
 
 // Appelle une donnée (ou une fonction) et affiche son état : chargement, panne avec « Réessayer », ou le contenu.
 // C'est le seul endroit où un écran déclenche la demande : sans <Appel>, rien n'est demandé.
-export function Appel({ genre = 'donnee', nom, position, titre, integre = false, children }) {
-  const { valeur, erreur, chargement, recharger } = useAppel(genre, nom, position)
+export function Appel({ genre = 'donnee', nom, position, params, titre, integre = false, children }) {
+  const { valeur, erreur, chargement, recharger } = useAppel(genre, nom, position, params)
   const panne = erreur || (valeur && !valeur.ok ? valeur.erreur || 'Données indisponibles pour le moment.' : '')
 
   if (chargement) {

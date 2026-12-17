@@ -5,6 +5,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from exploitation.acces import campagne_de, position_de
+
 from . import suivi
 
 
@@ -33,27 +35,38 @@ class VarietesView(APIView):
 
 
 class PausesView(APIView):
-    """GET /api/pauses/?lat=..&lon=..&variete=55-33&semis=2026-07-01 : suivi des pauses sèches."""
+    """GET /api/pauses/?campagne=<id> : suivi des pauses sèches d'une campagne enregistrée.
+
+    Ancien mode, sans base : ?lat=..&lon=..&variete=55-33&semis=2026-07-01.
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        position = _position(request)
-        if isinstance(position, Response):
-            return position
-        variete = next((v for v in suivi.varietes()
-                        if v["nom"] == request.query_params.get("variete")), None)
-        if variete is None:
-            return _refus("Choisissez une variété de la liste.")
         aujourdhui = date.today()
-        try:
-            semis = date.fromisoformat(request.query_params.get("semis", ""))
-        except ValueError:
-            return _refus("La date de semis est obligatoire (AAAA-MM-JJ).")
+        if "campagne" in request.query_params:
+            campagne = campagne_de(request)
+            if isinstance(campagne, Response):
+                return campagne
+            lat, lon = position_de(campagne)
+            variete = {"nom": campagne.variete.nom, "cycle_max": campagne.cycle_jours}
+            semis = campagne.date_semis
+        else:
+            position = _position(request)
+            if isinstance(position, Response):
+                return position
+            variete = next((v for v in suivi.varietes()
+                            if v["nom"] == request.query_params.get("variete")), None)
+            if variete is None:
+                return _refus("Choisissez une variété de la liste.")
+            try:
+                semis = date.fromisoformat(request.query_params.get("semis", ""))
+            except ValueError:
+                return _refus("La date de semis est obligatoire (AAAA-MM-JJ).")
+            lat, lon = (round(x, 3) for x in position)
         if semis > aujourdhui:
             return _refus("La date de semis ne peut pas être dans le futur.")
         if semis.year < 1984 or semis < date(semis.year, 5, 1):
             return _refus("La date de semis doit être après le 1er mai (à partir de 1984).")
-        lat, lon = (round(x, 3) for x in position)
         try:
             return Response(suivi.suivre(lat, lon, variete, semis, aujourdhui))
         except suivi.Indisponible as erreur:

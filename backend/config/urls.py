@@ -16,6 +16,7 @@ urlpatterns = [
     path('api/alerte/semis/', AlerteSemisView.as_view()),
     path('api/alerte/fenetre/', FenetreSemisView.as_view()),
     path('api/zone/', ZoneView.as_view()),
+    path('api/exploitation/', include('exploitation.urls')),
     path('api/donnees/<str:nom>/', DonneeView.as_view()),
     path('api/fonctions/<str:nom>/', FonctionView.as_view()),
     path('api/recolte/', include('alerte_recolte.urls')),

@@ -4,6 +4,8 @@ Trois conditions, tirées des règles validées (paramètres et sources dans con
   1. le cycle de la variété est atteint (semis + cycle = date de maturité indicative) ;
   2. aucune pluie n'est annoncée pendant `sechage_jours` jours à partir d'aujourd'hui ;
   3. la culture a reçu assez d'eau pendant le cycle (WRSI du bilan hydrique).
+Après la maturité, le conseil change avec le retard : « bon moment » jusqu'à `retard_jours`, puis
+« en retard », puis « campagne terminée » après `fin_campagne_jours`.
 La condition 3 ne bloque pas l'alerte : elle change le message, car une campagne sèche augmente
 le risque d'aflatoxine (Martin et al. 1999) et l'agriculteur doit être prévenu quand même.
 L'alerte annonce toujours le test sénégalais de maturité (couleur de l'intérieur des coques).
@@ -67,7 +69,7 @@ def evaluer_recolte(semis, cycle, pluie_aujourdhui, previsions, wrsi=None, aujou
     semis : date de semis réelle. cycle : durée de la variété (jours).
     pluie_aujourdhui : pluie du jour (mm). previsions : jours à venir (voir controle_pluie).
     wrsi : indice de satisfaction des besoins en eau de la campagne (0 à 1), ou None.
-    Statuts : croissance, approche, maturite.
+    Statuts : croissance, approche, maturite, retard, campagne_terminee.
     """
     semis = _date(semis)
     auj = _date(aujourdhui) if aujourdhui is not None else date.today()
@@ -88,6 +90,24 @@ def evaluer_recolte(semis, cycle, pluie_aujourdhui, previsions, wrsi=None, aujou
         statut, niveau = "approche", "info"
         message = (f"La récolte approche : date de maturité indicative le {_fr(maturite)} "
                    f"(dans {reste} jour{'s' if reste > 1 else ''}). Préparez le contrôle de maturité.")
+        message += consigne
+    elif -reste > RECOLTE["fin_campagne_jours"]:
+        # Très longtemps après la maturité : on ne conseille plus un « bon moment ».
+        statut, niveau = "campagne_terminee", "info"
+        message = (f"La campagne est sans doute terminée : la maturité indicative était le "
+                   f"{_fr(maturite)}, il y a {-reste} jours. Si vous n'avez pas encore récolté, "
+                   f"arrachez sans attendre et triez les gousses abîmées ; sinon, vous pouvez "
+                   f"terminer la campagne.")
+    elif -reste > RECOLTE["retard_jours"]:
+        statut, niveau = "retard", "attention"
+        message = (f"Récolte en retard de {-reste} jours (maturité indicative le {_fr(maturite)}). "
+                   f"Arrachez dès que possible : chaque jour de retard augmente les pertes de "
+                   f"gousses et le risque d'aflatoxine.")
+        if pluie["pluie_annoncee"]:
+            message += (f" De la pluie est annoncée le {_fr(pluie['premier_jour_pluvieux'])} : "
+                        f"profitez du premier créneau sec.")
+        elif not pluie["complet"]:
+            message += " Vérifiez la météo avant d'arracher."
         message += consigne
     else:
         statut = "maturite"
@@ -123,6 +143,7 @@ def evaluer_recolte(semis, cycle, pluie_aujourdhui, previsions, wrsi=None, aujou
         "eau": eau,
         "test_maturite": test,
         "regle": {k: RECOLTE[k] for k in ("sechage_jours", "pluie_jour_mm", "wrsi_suffisant",
-                                          "avance_annonce_jours")},
+                                          "avance_annonce_jours", "retard_jours",
+                                          "fin_campagne_jours")},
         "message": message,
     }

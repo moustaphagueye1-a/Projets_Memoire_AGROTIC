@@ -48,7 +48,7 @@ export default function Application({ user, onLogout }) {
   const alertes = construireAlertes(besoins.donnees, besoins.fonctions)
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen lg:pl-60">
       {onglet === 'accueil' && (
         <Accueil user={user} position={p.position} lieu={p.lieu} alertes={alertes} aller={aller} onChanger={p.changerPosition} />
       )}

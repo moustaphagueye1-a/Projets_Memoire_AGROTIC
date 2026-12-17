@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { getDonnee, getFonction } from '../api.js'
+import { getDonnee, getFonction, getPauses, getRecolte } from '../api.js'
 import { FONCTIONS } from './catalogue.js'
 
 // Magasin partagé : une même donnée, pour une même position, n'est demandée qu'une seule fois,
@@ -12,32 +12,43 @@ const abonner = (f) => {
   return () => abonnes.delete(f)
 }
 
-const cle = (genre, nom, p) => `${genre}:${nom}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`
+// Pour une campagne, la clé contient l'identifiant et ce qui la définit (semis, variété) : modifier la campagne
+// donne un autre appel.
+const cle = (genre, nom, p, params) =>
+  `${genre}:${nom}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}` + (params ? `:${params.cle}` : '')
 
-function charger(genre, nom, p) {
-  const c = cle(genre, nom, p)
+function demander(genre, nom, p, params) {
+  if (genre === 'campagne') return nom === 'pauses' ? getPauses(params.campagne) : getRecolte(params.campagne)
+  return (genre === 'fonction' ? getFonction : getDonnee)(nom, p.lat, p.lon)
+}
+
+function charger(genre, nom, p, params) {
+  const c = cle(genre, nom, p, params)
   if (magasin.has(c)) return
   magasin.set(c, { etat: 'chargement' })
   prevenir()
-  const appel = genre === 'fonction' ? getFonction : getDonnee
-  appel(nom, p.lat, p.lon)
+  demander(genre, nom, p, params)
     .then((valeur) => magasin.set(c, { etat: 'ok', valeur }))
     .catch((e) => magasin.set(c, { etat: 'erreur', erreur: e.message }))
     .finally(prevenir)
 }
 
-// genre : 'donnee' (meteo, pluviometrie, sol, nasa) ou 'fonction' (semis)
-export function useAppel(genre, nom, position) {
-  const c = position ? cle(genre, nom, position) : null
+// genre : 'donnee' (meteo, pluviometrie, sol, nasa), 'fonction' (semis)
+// ou 'campagne' (récolte et pauses : dépendent de la campagne ; params = { campagne: id, cle } ;
+// sans params, rien n'est demandé)
+export function useAppel(genre, nom, position, params) {
+  const actif = !!position && (genre !== 'campagne' || !!params)
+  const c = actif ? cle(genre, nom, position, params) : null
   const entree = useSyncExternalStore(abonner, () => (c ? magasin.get(c) : undefined))
   useEffect(() => {
-    if (position && !entree) charger(genre, nom, position)
-  }, [genre, nom, position, entree])
+    if (actif && !entree) charger(genre, nom, position, params)
+    // params est un nouvel objet à chaque affichage : seules ses valeurs comptent
+  }, [genre, nom, position, actif, params?.campagne, params?.cle, entree]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     valeur: entree?.etat === 'ok' ? entree.valeur : undefined,
     erreur: entree?.etat === 'erreur' ? entree.erreur : '',
-    chargement: !!position && (!entree || entree.etat === 'chargement'),
+    chargement: actif && (!entree || entree.etat === 'chargement'),
     recharger: () => {
       if (c) {
         magasin.delete(c)
