@@ -3,7 +3,7 @@ import SectionHivernage from '../components/SectionHivernage.jsx'
 import SectionRecolte, { BilanEau, PluieSechage } from '../components/SectionRecolte.jsx'
 import SectionSemis from '../components/SectionSemis.jsx'
 import { Appel } from '../components/Widgets.jsx'
-import { useLieu } from '../lib/exploitation.js'
+import { useExploitation, useLieu } from '../lib/exploitation.js'
 
 const PHASES = [
   { id: 'semis', label: 'Avant semis' },
@@ -19,6 +19,9 @@ const COL = 'flex flex-col gap-4'
 // L'hivernage et la récolte se calculent à l'emplacement de la parcelle choisie (`lieu`), pas à celui de l'utilisateur.
 export default function Analyses({ position, phase, onPhase }) {
   const lieu = useLieu(position)
+  const { campagne, varieteChoisie } = useExploitation()
+  // Les données de chaque étape n'apparaissent qu'une fois les formulaires remplis (variété pour le semis, campagne ensuite)
+  const semisPret = !!(campagne || varieteChoisie)
   return (
     <div className="max-w-2xl lg:max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 lg:px-8 pt-4 lg:pt-8 pb-24 lg:pb-10 flex flex-col gap-4">
       <h1 className="font-headline text-lg font-semibold">Analyses</h1>
@@ -42,44 +45,50 @@ export default function Analyses({ position, phase, onPhase }) {
       {phase === 'semis' && (
         <div className={DEUX}>
           <div className={COL}>
-            <SectionSemis position={position} />
+            <SectionSemis position={position} maPosition={position} onPhase={onPhase} />
           </div>
-          <div className={COL}>
-            <Appel nom="sol" position={position}>
-              {(sol) => <Sol sol={sol} />}
-            </Appel>
-          </div>
+          {semisPret && (
+            <div className={COL}>
+              <Appel nom="sol" position={position}>
+                {(sol) => <Sol sol={sol} />}
+              </Appel>
+            </div>
+          )}
         </div>
       )}
 
       {phase === 'hivernage' && (
         <div className={DEUX}>
           <div className={COL}>
-            <SectionHivernage position={lieu} maPosition={position} />
+            <SectionHivernage position={lieu} maPosition={position} onPhase={onPhase} />
           </div>
-          <div className={COL}>
-            <Appel nom="pluviometrie" position={lieu}>
-              {(pluvio) => <Pluies pluvio={pluvio} />}
-            </Appel>
-            <Appel nom="meteo" position={lieu}>
-              {(meteo) => <Previsions meteo={meteo} />}
-            </Appel>
-            <Appel nom="nasa" position={lieu}>
-              {(nasa) => <Nasa nasa={nasa} />}
-            </Appel>
-          </div>
+          {campagne && (
+            <div className={COL}>
+              <Appel nom="pluviometrie" position={lieu}>
+                {(pluvio) => <Pluies pluvio={pluvio} />}
+              </Appel>
+              <Appel nom="meteo" position={lieu}>
+                {(meteo) => <Previsions meteo={meteo} />}
+              </Appel>
+              <Appel nom="nasa" position={lieu}>
+                {(nasa) => <Nasa nasa={nasa} />}
+              </Appel>
+            </div>
+          )}
         </div>
       )}
 
       {phase === 'recolte' && (
         <div className={DEUX}>
           <div className={COL}>
-            <SectionRecolte position={lieu} maPosition={position} />
+            <SectionRecolte position={lieu} maPosition={position} onPhase={onPhase} />
           </div>
-          <div className={COL}>
-            <PluieSechage position={lieu} />
-            <BilanEau position={lieu} />
-          </div>
+          {campagne && (
+            <div className={COL}>
+              <PluieSechage position={lieu} />
+              <BilanEau position={lieu} />
+            </div>
+          )}
         </div>
       )}
     </div>

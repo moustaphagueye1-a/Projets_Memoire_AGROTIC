@@ -3,8 +3,12 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
   "dependencies": {
+    "leaflet": "^1.9.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router": "^7.0.0"

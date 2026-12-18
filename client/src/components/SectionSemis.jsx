@@ -1,5 +1,10 @@
-import { ETATS, Pluies, fr, jourMois } from './Cartes.jsx'
+import Campagne from './Campagne.jsx'
+import ChoixVariete, { MaVariete } from './ChoixVariete.jsx'
+import Parcelle from './Parcelle.jsx'
+import { Carte, ETATS, Pluies, fr, jourMois } from './Cartes.jsx'
 import { Appel } from './Widgets.jsx'
+import { useVarietesAdaptees } from '../lib/adaptation.js'
+import { choisirVariete, useExploitation } from '../lib/exploitation.js'
 
 // Pluie des derniers jours comparée au seuil de la règle (ex. 20 mm en 3 jours)
 function CumulRecent({ pluvio, regle }) {
@@ -34,7 +39,7 @@ function CumulRecent({ pluvio, regle }) {
 
 // Fonction « Semis » : elle appelle la fonction de Django (état de la saison) et la pluviométrie
 // (voir catalogue.js), et affiche les deux dans sa propre partie.
-export default function SectionSemis({ position }) {
+function ConditionsSemis({ position }) {
   return (
     <Appel genre="fonction" nom="semis" position={position} titre="Conditions de semis">
       {(semis) => {
@@ -82,5 +87,47 @@ export default function SectionSemis({ position }) {
         )
       }}
     </Appel>
+  )
+}
+
+// Fonction « Semis » : on choisit d'abord la variété (classée pour la zone), puis on lit les conditions de semis,
+// puis on enregistre la date de semis. La variété et la date alimentent ensuite l'hivernage et la récolte.
+export default function SectionSemis({ position, maPosition, onPhase }) {
+  const { chargement, parcelle, campagne, varieteChoisie } = useExploitation()
+  const idVariete = campagne?.varieteId ?? varieteChoisie
+  const { valeur } = useVarietesAdaptees(parcelle)
+  const variete = valeur?.varietes.find((v) => v.id === idVariete)
+
+  if (chargement !== 'ok') return <Carte titre="Semis"><p className="text-sm text-on-surface-variant">Chargement de vos parcelles…</p></Carte>
+  if (!parcelle) return <Parcelle position={maPosition} />
+
+  if (!idVariete)
+    return (
+      <>
+        <Carte titre="Avant de semer">
+          <p className="text-sm text-on-surface-variant">
+            Choisissez d’abord votre variété. Les conditions de semis et la suite de la campagne (hivernage, récolte) s’appuient sur son cycle.
+          </p>
+        </Carte>
+        <ChoixVariete />
+      </>
+    )
+
+  return (
+    <>
+      {variete && <MaVariete v={variete} onChanger={campagne ? undefined : () => choisirVariete(null)} />}
+      <ConditionsSemis position={position} />
+      <Campagne maPosition={maPosition} sansParcelle />
+      {campagne && (
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => onPhase('hivernage')} className="min-h-12 rounded-xl bg-primary text-on-primary text-sm font-semibold">
+            Suivre l’hivernage
+          </button>
+          <button onClick={() => onPhase('recolte')} className="min-h-12 rounded-xl border border-outline-variant text-sm font-semibold">
+            Préparer la récolte
+          </button>
+        </div>
+      )}
+    </>
   )
 }

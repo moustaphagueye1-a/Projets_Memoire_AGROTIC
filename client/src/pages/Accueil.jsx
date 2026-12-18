@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { Alertes, ETATS, Icone, Situation } from '../components/Cartes.jsx'
+import SatelliteParcelle from '../components/SatelliteParcelle.jsx'
+import { NIVEAUX, useVarietesAdaptees } from '../lib/adaptation.js'
+import { aujourdhuiIso, useExploitation } from '../lib/exploitation.js'
 import { Appel, Personnaliser, WidgetDonnee } from '../components/Widgets.jsx'
 import { useBesoins } from '../lib/appels.js'
 import { useWidgets } from '../lib/widgets.js'
@@ -37,13 +40,67 @@ function CarteSemis({ position, aller }) {
   )
 }
 
+// Annonce des variétés adaptées à la zone, puis rappel de la campagne : c'est l'entrée du parcours semis, hivernage, récolte.
+function CarteCampagne({ aller }) {
+  const { parcelle, campagne, varieteChoisie } = useExploitation()
+  const { valeur } = useVarietesAdaptees(parcelle)
+  if (!parcelle) return null
+  const liste = valeur?.varietes || []
+  const choisie = liste.find((v) => v.id === (campagne?.varieteId ?? varieteChoisie))
+  const bouton = 'min-h-11 rounded-xl bg-primary text-on-primary text-sm font-semibold flex items-center justify-center gap-2'
+
+  if (campagne) {
+    const jour = Math.max(0, Math.round((new Date(`${aujourdhuiIso()}T12:00:00`) - new Date(`${campagne.semis}T12:00:00`)) / 86400000))
+    return (
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
+        <h2 className="font-headline text-[15px] font-semibold">Ma campagne</h2>
+        <p className="text-sm">
+          Arachide {campagne.variete} · jour {jour} sur {campagne.cycle}
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => aller('analyses', 'hivernage')} className={bouton}>Hivernage</button>
+          <button onClick={() => aller('analyses', 'recolte')} className="min-h-11 rounded-xl border border-outline-variant text-sm font-semibold">Récolte</button>
+        </div>
+      </section>
+    )
+  }
+  if (choisie) {
+    return (
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
+        <h2 className="font-headline text-[15px] font-semibold">Variété choisie : {choisie.nom}</h2>
+        <p className="text-sm text-on-surface-variant">Indiquez votre date de semis pour suivre l’hivernage et la récolte.</p>
+        <button onClick={() => aller('analyses', 'semis')} className={bouton}>Continuer</button>
+      </section>
+    )
+  }
+  const retenues = liste.filter((v) => v.niveau === 'adaptee').slice(0, 3)
+  return (
+    <section className="bg-surface-container-lowest border border-secondary-green rounded-2xl p-4 flex flex-col gap-3">
+      <h2 className="font-headline text-[15px] font-semibold">Variétés adaptées à votre zone</h2>
+      {retenues.length > 0 ? (
+        <ul className="flex flex-col gap-1.5">
+          {retenues.map((v) => (
+            <li key={v.id} className="flex items-center justify-between gap-2 text-sm">
+              <span className="font-semibold">{v.nom} <span className="font-normal text-on-surface-variant">({v.cycle_max} j)</span></span>
+              <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${NIVEAUX[v.niveau].classe}`}>{NIVEAUX[v.niveau].texte}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-on-surface-variant">Comparez les variétés du catalogue pour votre parcelle.</p>
+      )}
+      <button onClick={() => aller('analyses', 'semis')} className={bouton}>Choisir ma variété</button>
+    </section>
+  )
+}
+
 function SituationAgricole({ position }) {
   const { donnees, fonctions } = useBesoins('situation', position)
   return <Situation pluvio={donnees.pluviometrie} semis={fonctions.semis} />
 }
 
 // Accueil : le tableau de bord de l'utilisateur, puis les fonctions de l'application.
-export default function Accueil({ user, position, lieu, alertes, aller, onChanger }) {
+export default function Accueil({ user, position, lieu, alertes, aller, onChanger, onTracer }) {
   const prenom = user.prenom || user.email
   const { choisis, basculer } = useWidgets()
   const [reglage, setReglage] = useState(false)
@@ -99,10 +156,13 @@ export default function Accueil({ user, position, lieu, alertes, aller, onChange
         {choisis.map((type) => (
           <WidgetDonnee key={type} type={type} position={position} />
         ))}
+
+        <SatelliteParcelle onTracer={onTracer} />
       </section>
 
       {/* Colonne de droite sur grand écran (1280 px et plus) ; sur téléphone, la suite de la page, dans le même ordre */}
       <div className="flex flex-col gap-4 xl:col-span-5">
+        <CarteCampagne aller={aller} />
         <CarteSemis position={position} aller={aller} />
 
         <button

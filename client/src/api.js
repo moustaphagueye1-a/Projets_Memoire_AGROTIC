@@ -60,3 +60,13 @@ export const terminerCampagneApi = (id) => request(`${EXPLOITATION}/campagnes/${
 // Récolte et pauses sèches d'une campagne enregistrée : position, semis, cycle et variété viennent de la base
 export const getRecolte = (campagneId) => request(`/recolte/?campagne=${campagneId}`, undefined, 'GET', ROOT)
 export const getPauses = (campagneId) => request(`/pauses/?campagne=${campagneId}`, undefined, 'GET', ROOT)
+
+// Contour tracé sur l'image satellite : liste de points [longitude, latitude]
+export const creerParcelleContour = (nom, contour) =>
+  request(`${EXPLOITATION}/parcelles/`, { nom, contour }, 'POST', ROOT)
+export const modifierParcelle = (id, donnees) => request(`${EXPLOITATION}/parcelles/${id}/`, donnees, 'PATCH', ROOT)
+export const getSatellite = (id) => request(`${EXPLOITATION}/parcelles/${id}/satellite/`, undefined, 'GET', ROOT)
+
+// Variétés d'arachide classées pour la zone d'une parcelle
+export const getVarietesAdaptees = (parcelleId) =>
+  request(`${EXPLOITATION}/varietes/adaptees/?parcelle=${parcelleId}`, undefined, 'GET', ROOT)

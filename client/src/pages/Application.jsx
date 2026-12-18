@@ -5,6 +5,8 @@ import Navigation from '../components/Navigation.jsx'
 import { usePosition } from '../lib/usePosition.js'
 import { useBesoins } from '../lib/appels.js'
 import { construireAlertes } from '../lib/alertes.js'
+import { useExploitation, useLieu } from '../lib/exploitation.js'
+import Delimitation from './Delimitation.jsx'
 import Accueil from './Accueil.jsx'
 import Analyses from './Analyses.jsx'
 import Assistant from './Assistant.jsx'
@@ -16,8 +18,13 @@ export default function Application({ user, onLogout }) {
   const p = usePosition()
   const [onglet, setOnglet] = useState('accueil')
   const [phase, setPhase] = useState('semis')
+  const ex = useExploitation()
+  // Les calculs portent sur la parcelle choisie, sinon sur la position de l'utilisateur
+  const point = useLieu(p.position)
+  const [trace, setTrace] = useState(null) // { parcelle } quand on modifie un contour
+  const [plusTard, setPlusTard] = useState(false)
   // La fonction « alertes » appelle météo, pluviométrie et semis, et seulement ceux-là
-  const besoins = useBesoins('alertes', p.position)
+  const besoins = useBesoins('alertes', point)
 
   function aller(cible, etape) {
     setOnglet(cible)
@@ -45,12 +52,40 @@ export default function Application({ user, onLogout }) {
     )
   }
 
+  if (ex.chargement === 'attente' || ex.chargement === 'chargement') {
+    return <p className="min-h-screen flex items-center justify-center text-sm">Chargement de vos parcelles…</p>
+  }
+
+  // Après la connexion, tant qu'aucun champ n'est tracé, on passe par la carte satellite
+  const premierTrace = ex.chargement === 'ok' && !plusTard && !ex.parcelles.some((x) => x.contour)
+  if (trace || premierTrace) {
+    return (
+      <Delimitation
+        parcelle={trace ? trace.parcelle : ex.parcelle}
+        depart={p.position}
+        onValide={() => {
+          setTrace(null)
+          aller('accueil')
+        }}
+        onAnnuler={() => (trace ? setTrace(null) : setPlusTard(true))}
+      />
+    )
+  }
+
   const alertes = construireAlertes(besoins.donnees, besoins.fonctions)
 
   return (
     <div className="min-h-screen lg:pl-60">
       {onglet === 'accueil' && (
-        <Accueil user={user} position={p.position} lieu={p.lieu} alertes={alertes} aller={aller} onChanger={p.changerPosition} />
+        <Accueil
+          user={user}
+          position={point}
+          lieu={p.lieu}
+          alertes={alertes}
+          aller={aller}
+          onChanger={p.changerPosition}
+          onTracer={(parcelle) => setTrace({ parcelle })}
+        />
       )}
       {onglet === 'analyses' && <Analyses position={p.position} phase={phase} onPhase={setPhase} />}
       {onglet === 'assistant' && <Assistant />}

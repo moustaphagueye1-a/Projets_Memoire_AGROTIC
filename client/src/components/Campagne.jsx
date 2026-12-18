@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Carte } from './Cartes.jsx'
 import Parcelle from './Parcelle.jsx'
+import { NIVEAUX, useVarietesAdaptees } from '../lib/adaptation.js'
 import {
   aujourdhuiIso,
+  choisirVariete,
   cycleDe,
   debutSuivi,
   enregistrerCampagne,
@@ -28,6 +30,12 @@ function Details({ v }) {
         Résistance à la sécheresse :
         <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${classe}`}>{v.resistance_libelle.toLowerCase()}</span>
       </p>
+      {v.niveau && (
+        <p className="flex items-center gap-2">
+          Dans votre zone :
+          <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${NIVEAUX[v.niveau].classe}`}>{NIVEAUX[v.niveau].texte}</span>
+        </p>
+      )}
       {v.zones && <p className="text-on-surface-variant">Zones : {v.zones}</p>}
     </div>
   )
@@ -35,11 +43,15 @@ function Details({ v }) {
 
 function Formulaire({ campagne, onFini }) {
   const cat = useVarietes()
+  const { parcelle, varieteChoisie } = useExploitation()
+  const adapt = useVarietesAdaptees(parcelle).valeur?.varietes // classées pour la zone, sinon catalogue brut
   const [semis, setSemis] = useState(campagne?.semis || '')
-  const [varieteId, setVarieteId] = useState(campagne?.varieteId ? String(campagne.varieteId) : '')
+  const depart = campagne?.varieteId ?? varieteChoisie
+  const [varieteId, setVarieteId] = useState(depart ? String(depart) : '')
   const [erreur, setErreur] = useState('')
   const [occupe, setOccupe] = useState(false)
-  const choisie = cat.liste.find((v) => String(v.id) === varieteId)
+  const liste = adapt || cat.liste
+  const choisie = liste.find((v) => String(v.id) === varieteId)
 
   async function envoyer(e) {
     e.preventDefault()
@@ -59,32 +71,54 @@ function Formulaire({ campagne, onFini }) {
         <p className="text-sm text-on-surface-variant">
           L’hivernage et la récolte suivent votre champ : indiquez votre date de semis et votre variété.
         </p>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-semibold">Date de semis</span>
-          <input type="date" required min={debutSuivi()} max={aujourdhuiIso()} value={semis} onChange={(e) => setSemis(e.target.value)} className={champ} />
-        </label>
         <div className="flex flex-col gap-1">
           <label htmlFor="variete" className="text-xs font-semibold">Variété</label>
-          {cat.etat === 'ok' && (
-            <select id="variete" required value={varieteId} onChange={(e) => setVarieteId(e.target.value)} className={champ}>
+          {(adapt || cat.etat === 'ok') && (
+            <select
+              id="variete"
+              required
+              value={varieteId}
+              onChange={(e) => {
+                setVarieteId(e.target.value)
+                choisirVariete(Number(e.target.value))
+              }}
+              className={champ}
+            >
               <option value="" disabled>Choisir une variété</option>
-              {cat.liste.map((v) => (
-                <option key={v.id} value={v.id}>{libelleVariete(v)}</option>
-              ))}
+              {adapt ? (
+                <>
+                  <optgroup label="Adaptées ou possibles dans votre zone">
+                    {adapt.filter((v) => v.niveau !== 'peu_adaptee').map((v) => (
+                      <option key={v.id} value={v.id}>{libelleVariete(v)}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Peu adaptées à votre zone">
+                    {adapt.filter((v) => v.niveau === 'peu_adaptee').map((v) => (
+                      <option key={v.id} value={v.id}>{libelleVariete(v)}</option>
+                    ))}
+                  </optgroup>
+                </>
+              ) : (
+                cat.liste.map((v) => <option key={v.id} value={v.id}>{libelleVariete(v)}</option>)
+              )}
             </select>
           )}
-          {(cat.etat === 'chargement' || cat.etat === 'attente') && <p className="text-sm text-on-surface-variant">Chargement des variétés…</p>}
-          {cat.etat === 'erreur' && (
+          {!adapt && (cat.etat === 'chargement' || cat.etat === 'attente') && <p className="text-sm text-on-surface-variant">Chargement des variétés…</p>}
+          {!adapt && cat.etat === 'erreur' && (
             <div className="flex flex-col items-start gap-1">
               <p role="alert" className="text-sm text-on-surface-variant">{cat.erreur}</p>
               <button type="button" onClick={cat.recharger} className="text-sm font-semibold text-primary underline">Réessayer</button>
             </div>
           )}
         </div>
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-semibold">Date de semis</span>
+          <input type="date" required min={debutSuivi()} max={aujourdhuiIso()} value={semis} onChange={(e) => setSemis(e.target.value)} className={champ} />
+        </label>
         {choisie && <Details v={choisie} />}
         {erreur && <p role="alert" className="text-sm text-danger">{erreur}</p>}
         <div className="flex gap-2">
-          <button disabled={cat.etat !== 'ok' || occupe} className="flex-1 min-h-12 rounded-xl bg-primary text-on-primary text-sm font-semibold disabled:opacity-50">
+          <button disabled={(!adapt && cat.etat !== 'ok') || occupe} className="flex-1 min-h-12 rounded-xl bg-primary text-on-primary text-sm font-semibold disabled:opacity-50">
             {occupe ? 'Enregistrement…' : 'Enregistrer ma campagne'}
           </button>
           {campagne && (
@@ -119,7 +153,7 @@ function Precedentes({ liste }) {
 
 // Saisie et rappel de la campagne en cours, sur la parcelle choisie : la même carte sert à l'hivernage et à la récolte.
 // `maPosition` : position actuelle de l'utilisateur, pour placer une nouvelle parcelle.
-export default function Campagne({ maPosition }) {
+export default function Campagne({ maPosition, sansParcelle = false }) {
   const { chargement, parcelle, campagne, terminees } = useExploitation()
   const [edition, setEdition] = useState(false)
   const [confirmer, setConfirmer] = useState(false)
@@ -132,7 +166,7 @@ export default function Campagne({ maPosition }) {
 
   return (
     <>
-      <Parcelle position={maPosition} />
+      {!sansParcelle && <Parcelle position={maPosition} />}
       {chargement === 'ok' && parcelle && (
         <>
           {!campagne || edition ? (

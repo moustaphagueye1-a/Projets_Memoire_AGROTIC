@@ -15,8 +15,8 @@ export default function Localisation({ occupe, message, onGps, onVille }) {
             <h1 className="font-headline text-[15px] font-semibold">Où se trouve votre exploitation ?</h1>
             <p className="text-sm text-on-surface-variant">
               Votre position sert à afficher la météo, les données NASA et le sol de votre zone. Elle
-              reste dans votre navigateur ; le serveur reçoit seulement des coordonnées arrondies à 1 km
-              et ne les enregistre pas en base de données.
+              reste dans votre navigateur ; pour ces données, le serveur reçoit des coordonnées arrondies.
+              Le contour de votre champ, si vous le validez à l’écran suivant, est enregistré avec votre compte.
             </p>
           </div>
         </div>

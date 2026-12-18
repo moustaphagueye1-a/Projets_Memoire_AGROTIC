@@ -1,4 +1,5 @@
 import Campagne from './Campagne.jsx'
+import Etapes from './Etapes.jsx'
 import { Appel } from './Widgets.jsx'
 import { Carte, Icone, fr, jourMois } from './Cartes.jsx'
 import { paramsCampagne, useExploitation } from '../lib/exploitation.js'
@@ -248,22 +249,17 @@ function Contenu({ r }) {
 
 // Fonction « Hivernage » : elle lit la campagne, appelle le suivi hydrique de Django (pauses sèches) et l'affiche dans sa partie.
 // `position` : celle de la parcelle ; `maPosition` : celle de l'utilisateur (pour créer une parcelle).
-export default function SectionHivernage({ position, maPosition }) {
-  const { campagne, parcelle } = useExploitation()
+export default function SectionHivernage({ position, maPosition, onPhase }) {
+  const { campagne } = useExploitation()
   return (
     <>
+      {!campagne && <Etapes cible="l’hivernage" onPhase={onPhase} />}
       <Campagne maPosition={maPosition} />
       {campagne ? (
         <Appel genre="campagne" nom="pauses" position={position} params={paramsCampagne(campagne)} titre="Suivi hydrique · arachide">
           {(r) => <Contenu r={r} />}
         </Appel>
-      ) : (
-        <Carte titre="Suivi hydrique · arachide">
-          <p className="text-sm text-on-surface-variant">
-            {parcelle ? 'Enregistrez votre campagne' : 'Créez votre parcelle, puis enregistrez votre campagne'} : l’application calculera chaque jour l’eau disponible dans votre sol et vous prévient avant que la plante manque d’eau.
-          </p>
-        </Carte>
-      )}
+      ) : null}
     </>
   )
 }

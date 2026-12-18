@@ -1,4 +1,5 @@
 import Campagne from './Campagne.jsx'
+import Etapes from './Etapes.jsx'
 import { Appel } from './Widgets.jsx'
 import { Carte, Icone, fr, jourMois } from './Cartes.jsx'
 import { useBesoins } from '../lib/appels.js'
@@ -139,10 +140,11 @@ function Contenu({ r, campagne }) {
 
 // Fonction « Récolte » : elle lit la campagne de l'agriculteur, appelle Django et affiche le résultat dans sa partie.
 // `position` : celle de la parcelle ; `maPosition` : celle de l'utilisateur (pour créer une parcelle).
-export default function SectionRecolte({ position, maPosition }) {
+export default function SectionRecolte({ position, maPosition, onPhase }) {
   const { campagne } = useExploitation()
   return (
     <>
+      {!campagne && <Etapes cible="la récolte" onPhase={onPhase} />}
       <Campagne maPosition={maPosition} />
       {campagne && (
         <Appel genre="campagne" nom="recolte" position={position} params={paramsCampagne(campagne)} titre="Récolte · arachide">
