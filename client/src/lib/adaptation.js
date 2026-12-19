@@ -1,24 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getVarietesAdaptees } from '../api.js'
 
-// Variétés d'arachide classées pour la zone d'une parcelle (calcul fait par Django, voir exploitation/adaptation.py).
+// Variétés (arachide ou mil) classées pour la zone d'une parcelle (calcul fait par Django, voir exploitation/adaptation.py).
 // Un classement ne change que si la parcelle change de place : on le garde en mémoire.
 const memoire = new Map()
 export const oublierAdaptation = () => memoire.clear()
 
-export const NIVEAUX = {
-  adaptee: { texte: 'Adaptée à votre zone', classe: 'bg-primary-container text-on-primary-container' },
-  possible: { texte: 'Possible', classe: 'bg-warning-container text-on-warning-container' },
-  peu_adaptee: { texte: 'Peu adaptée', classe: 'bg-surface-container text-on-surface-variant' },
+// La variété est-elle citée au catalogue officiel pour la région de la parcelle ? Pas de note, pas de seuil.
+export const ZONES = {
+  citee: { texte: 'Citée pour votre zone', classe: 'bg-primary-container text-on-primary-container' },
+  non_precisee: { texte: 'Zone non précisée', classe: 'bg-surface-container text-on-surface-variant' },
+  non_citee: { texte: 'Non citée pour votre zone', classe: 'bg-warning-container text-on-warning-container' },
+  inconnue: { texte: 'Zone non évaluée', classe: 'bg-surface-container text-on-surface-variant' },
 }
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 // "06-26" -> "26 juin"
 export const jourMoisTexte = (mmjj) => (mmjj ? `${Number(mmjj.slice(3))} ${MOIS[Number(mmjj.slice(0, 2)) - 1]}` : '')
 
-export function useVarietesAdaptees(parcelle) {
+export function useVarietesAdaptees(parcelle, culture = 'arachide') {
   const id = parcelle?.id
-  const cle = id ? `${id}:${parcelle.latitude}:${parcelle.longitude}` : null
+  const cle = id ? `${culture}:${id}:${parcelle.latitude}:${parcelle.longitude}` : null
   const [etat, setEtat] = useState({})
   const [essai, setEssai] = useState(0)
 
@@ -27,7 +29,7 @@ export function useVarietesAdaptees(parcelle) {
     if (memoire.has(cle)) return setEtat({ cle, valeur: memoire.get(cle) })
     let actif = true
     setEtat({ cle })
-    getVarietesAdaptees(id)
+    getVarietesAdaptees(id, culture)
       .then((valeur) => {
         memoire.set(cle, valeur)
         if (actif) setEtat({ cle, valeur })

@@ -80,7 +80,7 @@ function Contenu({ r, campagne }) {
     <>
       <section aria-label="Récolte" className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-headline text-[15px] font-semibold">Récolte · arachide</h2>
+          <h2 className="font-headline text-[15px] font-semibold">Récolte · {r.culture === 'mil' ? 'mil' : 'arachide'}</h2>
           <span className={`px-2 py-0.5 rounded-md text-xs font-semibold text-right ${etat.classe}`}>{etat.texte}</span>
         </div>
         <p className="text-sm">{apercu}</p>
@@ -107,7 +107,7 @@ function Contenu({ r, campagne }) {
             <button onClick={() => terminerCampagne()} className="self-start min-h-11 px-4 rounded-xl bg-primary text-on-primary text-sm font-semibold">
               Oui, terminer la campagne
             </button>
-            <p className="text-xs text-on-surface-variant">Sinon, arrachez sans attendre et triez les gousses abîmées.</p>
+            <p className="text-xs text-on-surface-variant">{r.culture === 'mil' ? 'Sinon, coupez sans attendre un jour sans pluie.' : 'Sinon, arrachez sans attendre et triez les gousses abîmées.'}</p>
           </div>
         )}
         {montrerTest && (
@@ -117,22 +117,29 @@ function Contenu({ r, campagne }) {
               {r.test_maturite.nom}
             </span>
             <p className="text-sm">{r.test_maturite.consigne}</p>
-            <p className="text-sm font-semibold">Récoltez à partir de {r.test_maturite.seuil_pct} % de gousses mûres.</p>
+            {r.test_maturite.seuil_pct != null && <p className="text-sm font-semibold">Récoltez à partir de {r.test_maturite.seuil_pct} % de gousses mûres.</p>}
           </div>
         )}
+        {r.culture === 'mil' ? (
+          <p className="text-xs text-on-surface-variant pt-3 border-t border-outline-variant">
+            Règle : on commence à vérifier le grain au cycle minimum de la variété (catalogue officiel). Quand le grain est dur, le mil
+            sèche sur pied 15 à 30 jours (FAO), puis on coupe un jour sans pluie et les épis sèchent 7 à 15 jours.
+          </p>
+        ) : (
         <p className="text-xs text-on-surface-variant pt-3 border-t border-outline-variant">
-          Règle : la maturité indicative est la date de semis plus le cycle de la variété ({campagne.cycle} jours). Une fois la
-          maturité atteinte, on conseille d’arracher quand aucune pluie de {fr(regle.pluie_jour_mm, 0)} mm ou plus n’est annoncée pendant{' '}
-          {regle.sechage_jours} jours, pour sécher les gousses au champ. Si l’eau reçue pendant la campagne est insuffisante
-          (indice WRSI inférieur à {fr(regle.wrsi_suffisant, 2)}), l’alerte reste active mais conseille de ne pas tarder : le
-          manque d’eau augmente le risque d’aflatoxine.
-          {regle.retard_jours != null && (
-            <>
-              {' '}Au-delà de {regle.retard_jours} jours après la maturité, la récolte est dite en retard (risque d’aflatoxine et de
-              pertes de gousses) ; au-delà de {regle.fin_campagne_jours} jours, la campagne est considérée comme terminée.
-            </>
-          )}
-        </p>
+            Règle : la maturité indicative est la date de semis plus le cycle de la variété ({campagne.cycle} jours). Une fois la
+            maturité atteinte, on conseille d’arracher quand aucune pluie de {fr(regle.pluie_jour_mm, 0)} mm ou plus n’est annoncée pendant{' '}
+            {regle.sechage_jours} jours, pour sécher les gousses au champ. Si l’eau reçue pendant la campagne est insuffisante
+            (indice WRSI inférieur à {fr(regle.wrsi_suffisant, 2)}), l’alerte reste active mais conseille de ne pas tarder : le
+            manque d’eau augmente le risque d’aflatoxine.
+            {regle.retard_jours != null && (
+              <>
+                {' '}Au-delà de {regle.retard_jours} jours après la maturité, la récolte est dite en retard (risque d’aflatoxine et de
+                pertes de gousses) ; au-delà de {regle.fin_campagne_jours} jours, la campagne est considérée comme terminée.
+              </>
+            )}
+          </p>
+        )}
       </section>
     </>
   )
@@ -147,7 +154,7 @@ export default function SectionRecolte({ position, maPosition, onPhase }) {
       {!campagne && <Etapes cible="la récolte" onPhase={onPhase} />}
       <Campagne maPosition={maPosition} />
       {campagne && (
-        <Appel genre="campagne" nom="recolte" position={position} params={paramsCampagne(campagne)} titre="Récolte · arachide">
+        <Appel genre="campagne" nom="recolte" position={position} params={paramsCampagne(campagne)} titre={`Récolte · ${campagne.culture === 'mil' ? 'mil' : 'arachide'}`}>
           {(r) => <Contenu r={r} campagne={campagne} />}
         </Appel>
       )}
@@ -239,7 +246,9 @@ export function BilanEau({ position }) {
           <p className="text-sm">
             {eau.suffisante
               ? 'La culture a reçu assez d’eau pendant le cycle.'
-              : `La culture a manqué d’eau (indice inférieur à ${fr(seuil, 2)}) : ne tardez pas à récolter, le risque d’aflatoxine augmente.`}
+              : valeur.culture === 'mil'
+                ? `La culture a manqué d’eau (indice inférieur à ${fr(seuil, 2)}) : le rendement risque d’être réduit.`
+                : `La culture a manqué d’eau (indice inférieur à ${fr(seuil, 2)}) : ne tardez pas à récolter, le risque d’aflatoxine augmente.`}
           </p>
         </>
       ) : (

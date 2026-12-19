@@ -6,8 +6,8 @@ export default function Etapes({ cible, onPhase }) {
   const { parcelle, campagne, varieteChoisie } = useExploitation()
   const etapes = [
     { fait: !!parcelle?.contour, texte: 'Parcelle tracée sur la carte satellite' },
-    { fait: !!(campagne || varieteChoisie), texte: 'Variété choisie parmi celles de votre zone' },
-    { fait: !!campagne, texte: 'Date de semis enregistrée' },
+    { fait: !!(campagne || varieteChoisie), texte: 'Culture et variété choisies' },
+    { fait: !!campagne, texte: 'Campagne créée avec la date de semis' },
   ]
   return (
     <Carte titre={`Pour accéder à ${cible}`}>
@@ -22,9 +22,9 @@ export default function Etapes({ cible, onPhase }) {
           </li>
         ))}
       </ul>
-      {!campagne && !varieteChoisie && (
-        <button onClick={() => onPhase('semis')} className="min-h-11 rounded-xl bg-primary text-on-primary text-sm font-semibold">
-          Voir les variétés adaptées à ma zone
+      {!campagne && (
+        <button onClick={() => onPhase('demarrer')} className="min-h-11 rounded-xl bg-primary text-on-primary text-sm font-semibold">
+          Démarrer ma campagne
         </button>
       )}
     </Carte>

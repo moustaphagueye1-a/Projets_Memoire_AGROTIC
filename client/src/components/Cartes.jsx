@@ -30,9 +30,9 @@ function conditions(code) {
 
 export function Carte({ titre, droite, children }) {
   return (
-    <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
+    <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3 lg:p-6 lg:gap-4">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-headline text-[15px] font-semibold">{titre}</h2>
+        <h2 className="font-headline text-[15px] font-semibold lg:text-xl lg:font-bold">{titre}</h2>
         {droite && <span className="text-xs text-on-surface-variant text-right">{droite}</span>}
       </div>
       {children}
@@ -50,10 +50,10 @@ export function Indisponible({ titre, source }) {
 
 export function Tuile({ icone, label, valeur, unite }) {
   return (
-    <div className="bg-surface-container-low rounded-xl p-3 flex flex-col gap-1">
+    <div className="bg-surface-container-low rounded-xl p-3 flex flex-col gap-1 lg:p-4">
       <Icone nom={icone} className="text-secondary-green text-[20px]" />
-      <span className="text-xs text-on-surface-variant">{label}</span>
-      <span className="text-[15px] font-semibold tabular-nums">
+      <span className="text-xs text-on-surface-variant lg:text-sm">{label}</span>
+      <span className="text-[15px] font-semibold tabular-nums lg:text-2xl lg:font-bold">
         {valeur}
         {unite && <span className="text-xs font-normal text-on-surface-variant"> {unite}</span>}
       </span>
@@ -143,8 +143,8 @@ export function Situation({ pluvio, semis }) {
   const hivernage = !semis?.ok ? '—' : semis.etat === 'hors_saison' ? 'Hors saison' : 'Suivi actif'
   return (
     <section aria-label="Situation agricole" className="flex flex-col gap-2">
-      <h2 className="font-headline text-[15px] font-semibold">Situation agricole</h2>
-      <div className="grid grid-cols-3 gap-2">
+      <h2 className="font-headline text-[15px] font-semibold lg:text-xl lg:font-bold">Situation agricole</h2>
+      <div className="grid grid-cols-3 gap-2 lg:gap-4">
         <Tuile icone="calendar_month" label="Hivernage" valeur={hivernage} />
         <Tuile icone="water_drop" label="Pluie 14 jours" valeur={pluvio?.ok ? fr(pluvio.pluie_14j) : '—'} unite="mm" />
         <Tuile icone="sunny" label="Jours secs d’affilée" valeur={secs} unite="j" />
@@ -162,7 +162,7 @@ export function Pluies({ pluvio }) {
   return (
     <Carte titre="Pluies des 15 derniers jours" droite={`Max ${fr(max)} mm`}>
       <div
-        className="flex items-end gap-1 h-24"
+        className="flex items-end gap-1 h-24 lg:h-44"
         role="img"
         aria-label={`Pluies journalières : ${pluies.map((p) => `${jourMois(p.date)} ${fr(p.mm)} mm`).join(', ')}`}
       >

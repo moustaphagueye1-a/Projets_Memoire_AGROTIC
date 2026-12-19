@@ -13,7 +13,7 @@ from django.core.cache import cache
 from alerte_debut import zone
 from alerte_debut.sources import ARCHIVE, FORECAST, MARGE_JOURS
 
-from . import pauses
+from . import cultures, pauses
 
 log = logging.getLogger(__name__)
 
@@ -82,6 +82,12 @@ def suivre(lat, lon, variete, semis, aujourdhui):
     """Résultat complet pour l'écran. `variete` : un élément de varietes()."""
     cycle = variete["cycle_max"]
     recolte = semis + timedelta(days=cycle)
+    code = variete.get("culture", "arachide")
+    try:
+        params = cultures.CULTURES[code]
+        periode = cultures.periode_sensible(code, variete["nom"])
+    except (KeyError, ValueError):
+        raise Indisponible("Cette culture ou cette variété n'est pas encore prise en charge.")
 
     sol = zone.appeler("sol", lat, lon)
     ru = sol.get("reserve_utile")
@@ -95,12 +101,12 @@ def suivre(lat, lon, variete, semis, aujourdhui):
         attendu = (fin - date(semis.year, 5, 1)).days + 1
         if len(pluie) != attendu:
             raise ValueError(f"{attendu - len(pluie)} jour(s) absents")
-        jours = pauses.bilan(pluie, et0, semis, cycle, ru, cn)
+        jours = pauses.bilan(pluie, et0, semis, cycle, ru, cn, params)
     except (requests.RequestException, KeyError, ValueError) as erreur:
         log.warning("Météo de la saison indisponible : %s", erreur)
         raise Indisponible("La pluie ou l'ET0 de la saison sont incomplètes. Réessayez plus tard.")
 
-    alerte = pauses.evaluer_alerte(jours, aujourdhui, semis, cycle)
+    alerte = pauses.evaluer_alerte(jours, aujourdhui, semis, cycle, params, periode)
     situation = None
     if aujourdhui <= recolte:
         x = next(j for j in jours if j.date == aujourdhui)
@@ -109,6 +115,7 @@ def suivre(lat, lon, variete, semis, aujourdhui):
                      "ks": round(x.ks, 2), "racines_m": round(x.racines, 2)}
     return {
         "ok": True,
+        "culture": code, "periode_sensible": list(periode),
         "variete": variete["nom"], "cycle": cycle,
         "semis": semis.isoformat(), "recolte_prevue": recolte.isoformat(),
         "date": aujourdhui.isoformat(),
@@ -125,12 +132,12 @@ def suivre(lat, lon, variete, semis, aujourdhui):
     }
 
 
-def wrsi_campagne(lat, lon, nom, semis, cycle, aujourdhui):
+def wrsi_campagne(lat, lon, nom, semis, cycle, aujourdhui, culture="arachide"):
     """WRSI d'une campagne (valeur entre 0 et 1, ou None si le bilan hydrique est indisponible).
 
     Utilisé par la récolte et à la clôture d'une campagne. Même calcul que `suivre` : un seul bilan.
     """
     try:
-        return suivre(lat, lon, {"nom": nom, "cycle_max": cycle}, semis, aujourdhui)["wrsi"]["valeur"]
+        return suivre(lat, lon, {"nom": nom, "cycle_max": cycle, "culture": culture}, semis, aujourdhui)["wrsi"]["valeur"]
     except Indisponible:
         return None

@@ -33,6 +33,10 @@ VARIETES = {
     "fleur11_95": ("Fleur 11 (95 j)", 95),
     "7333_105": ("73-33 (105 j)", 105),
     "7333_110": ("73-33 (110 j)", 110),
+    # Mil : cycle haut du catalogue officiel
+    "mil_85": ("Mil IBV 8004, ISMI 9507, Gawane (85 j)", 85),
+    "mil_90": ("Mil IBV 8001 (90 j)", 90),
+    "mil_95": ("Mil Souna 3, IBMV 8402, Thialack 2 (95 j)", 95),
 }
 
 # Stock d'eau du sol (information « date d'épuisement »).

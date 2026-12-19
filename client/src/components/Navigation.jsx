@@ -8,7 +8,7 @@ const ONGLETS = [
   { id: 'profil', label: 'Profil', icone: 'person' },
 ]
 
-export default function Navigation({ actif, onChoisir, nbAlertes }) {
+export default function Navigation({ actif, onChoisir, nbAlertes, prenom, lieu }) {
   return (
     <nav
       aria-label="Navigation principale"
@@ -50,6 +50,17 @@ export default function Navigation({ actif, onChoisir, nbAlertes }) {
           )
         })}
       </ul>
+      {prenom && (
+        <div className="hidden lg:flex mt-auto pt-4 border-t border-outline-variant items-center gap-3 px-2">
+          <span className="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold uppercase shrink-0">
+            {prenom[0]}
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold truncate">{prenom}</span>
+            {lieu && <span className="block text-xs text-on-surface-variant truncate">{lieu}</span>}
+          </span>
+        </div>
+      )}
     </nav>
   )
 }

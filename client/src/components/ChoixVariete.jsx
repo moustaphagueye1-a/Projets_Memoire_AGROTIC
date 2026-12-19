@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Carte } from './Cartes.jsx'
-import { NIVEAUX, jourMoisTexte, useVarietesAdaptees } from '../lib/adaptation.js'
+import { ZONES, jourMoisTexte, useVarietesAdaptees } from '../lib/adaptation.js'
 import { choisirVariete, libelleVariete, useExploitation } from '../lib/exploitation.js'
 
 const non = 'non renseignée'
@@ -18,19 +18,31 @@ function Ligne({ label, valeur }) {
 
 function Fiche({ v }) {
   const r = v.resistances || {}
+  const mil = v.culture === 'mil'
   return (
     <dl className="flex flex-col gap-1.5 pt-2">
       <Ligne label="Groupe" valeur={v.groupe} />
       <Ligne label="Cycle" valeur={`${v.cycle_min === v.cycle_max ? v.cycle_max : `${v.cycle_min} à ${v.cycle_max}`} jours`} />
       <Ligne label="Résistance à la sécheresse" valeur={reponse(r.resistance_secheresse)} />
-      <Ligne label="Résistance à la rosette" valeur={reponse(r.resistance_rosette)} />
-      <Ligne label="Résistance à la cercosporiose" valeur={reponse(r.resistance_cercosporiose)} />
-      <Ligne label="Résistance à l’aflatoxine" valeur={reponse(r.resistance_aflatoxine)} />
-      <Ligne label="Rendement en graines" valeur={v.rendement_graines} />
-      <Ligne label="Teneur en huile" valeur={v.teneur_huile} />
-      <Ligne label="Poids de 100 graines" valeur={v.poids_100_graines} />
-      <Ligne label="Semences" valeur={v.quantite_semences} />
-      <Ligne label="Densité de semis" valeur={v.densite_semis} />
+      {mil ? (
+        <>
+          <Ligne label="Floraison à 50 %" valeur={v.floraison_50 ? `${v.floraison_50} jours après semis` : ''} />
+          <Ligne label="Photosensibilité" valeur={v.photosensibilite} />
+          <Ligne label="Rendement potentiel" valeur={v.rendement_potentiel_grains} />
+          <Ligne label="Poids de 1000 grains" valeur={v.poids_1000_grains} />
+        </>
+      ) : (
+        <>
+          <Ligne label="Résistance à la rosette" valeur={reponse(r.resistance_rosette)} />
+          <Ligne label="Résistance à la cercosporiose" valeur={reponse(r.resistance_cercosporiose)} />
+          <Ligne label="Résistance à l’aflatoxine" valeur={reponse(r.resistance_aflatoxine)} />
+          <Ligne label="Rendement en graines" valeur={v.rendement_graines} />
+          <Ligne label="Teneur en huile" valeur={v.teneur_huile} />
+          <Ligne label="Poids de 100 graines" valeur={v.poids_100_graines} />
+          <Ligne label="Semences" valeur={v.quantite_semences} />
+          <Ligne label="Densité de semis" valeur={v.densite_semis} />
+        </>
+      )}
       <Ligne label="Zones citées" valeur={v.zones} />
       <Ligne label="Obtenteur" valeur={v.obtenteur} />
     </dl>
@@ -38,7 +50,7 @@ function Fiche({ v }) {
 }
 
 function Variete({ v, choisie, onChoisir }) {
-  const n = NIVEAUX[v.niveau]
+  const n = ZONES[v.zone_statut] || ZONES.inconnue
   return (
     <li className={`rounded-xl border p-3 flex flex-col gap-2 ${choisie ? 'border-primary bg-primary-container/40' : 'border-outline-variant bg-white'}`}>
       <div className="flex items-start justify-between gap-2">
@@ -72,11 +84,13 @@ function Variete({ v, choisie, onChoisir }) {
   )
 }
 
-// Premier écran de la campagne : les variétés du catalogue, classées pour la zone de la parcelle.
-export default function ChoixVariete() {
+// Variétés d'une culture (arachide ou mil), classées pour la zone de la parcelle.
+function ChoixCulture({ culture }) {
   const { parcelle, varieteChoisie } = useExploitation()
-  const { valeur, erreur, chargement, recharger } = useVarietesAdaptees(parcelle)
-  const [toutes, setToutes] = useState(false)
+  const { valeur, erreur, chargement, recharger } = useVarietesAdaptees(parcelle, culture)
+  const [cycleMax, setCycleMax] = useState(0)
+  const [rendementMin, setRendementMin] = useState(0)
+  const [citeeSeule, setCiteeSeule] = useState(false)
 
   if (chargement)
     return (
@@ -93,39 +107,90 @@ export default function ChoixVariete() {
     )
 
   const { zone, varietes } = valeur
-  const retenues = varietes.filter((v) => v.niveau !== 'peu_adaptee')
-  const ecartees = varietes.length - retenues.length
-  const visibles = toutes ? varietes : retenues
+  const visibles = varietes.filter(
+    (v) => (!cycleMax || v.cycle_max <= cycleMax) && (!rendementMin || (v.rendement_t_ha ?? 0) >= rendementMin) && (!citeeSeule || v.zone_statut === 'citee'),
+  )
+  const cycles = [...new Set(varietes.map((v) => v.cycle_max))].sort((x, y) => x - y)
+  const rendements = [2, 2.5, 3].filter((r) => varietes.some((v) => (v.rendement_t_ha ?? 0) >= r))
+  const champ = 'min-h-10 rounded-lg bg-white border border-outline-variant px-2 text-sm'
 
   return (
-    <Carte titre="Variétés adaptées à votre zone">
+    <Carte titre="Variétés du catalogue">
       <p className="text-sm">
         {zone.nom ? <>Zone de votre parcelle : <strong>{zone.nom}</strong>.</> : 'Votre parcelle est loin des zones du catalogue.'}
       </p>
       <p className="text-xs text-on-surface-variant">
-        {zone.etude_pluies
-          ? `Classement établi avec les zones citées au catalogue officiel et l’étude des pluies de Kaolack (${zone.annees[0]} à ${zone.annees[1]}).`
-          : 'Classement établi avec les zones citées au catalogue officiel. L’étude des pluies n’existe que pour Kaolack : ici, le cycle n’est pas comparé à la saison.'}
+        Pour chaque variété, le catalogue officiel dit si votre zone est citée. Le dernier semis conseillé vient de l’étude des pluies de Kaolack
+        {zone.etude_pluies ? ` (${zone.annees[0]} à ${zone.annees[1]})` : ' : elle ne vaut qu’à moins de 30 km de Kaolack, il n’est donc pas calculé ici'}.
+        Utilisez les filtres pour choisir.
       </p>
-      <ul className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1.5 text-sm">
+          Cycle
+          <select value={cycleMax} onChange={(e) => setCycleMax(Number(e.target.value))} className={champ}>
+            <option value={0}>Tous</option>
+            {cycles.map((c) => (
+              <option key={c} value={c}>{c} jours ou moins</option>
+            ))}
+          </select>
+        </label>
+        {rendements.length > 0 && (
+          <label className="flex items-center gap-1.5 text-sm">
+            Rendement
+            <select value={rendementMin} onChange={(e) => setRendementMin(Number(e.target.value))} className={champ}>
+              <option value={0}>Tous</option>
+              {rendements.map((r) => (
+                <option key={r} value={r}>{String(r).replace('.', ',')} t/ha ou plus</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="flex items-center gap-1.5 text-sm">
+          <input type="checkbox" checked={citeeSeule} onChange={(e) => setCiteeSeule(e.target.checked)} />
+          Citées pour ma zone seulement
+        </label>
+      </div>
+      {rendements.length === 0 && (
+        <p className="text-xs text-on-surface-variant">Le catalogue ne donne pas de rendement pour cette culture : filtre indisponible.</p>
+      )}
+      {visibles.length === 0 && <p className="text-sm text-on-surface-variant">Aucune variété ne correspond à ces filtres.</p>}
+      <ul className="flex flex-col gap-3 2xl:grid 2xl:grid-cols-2 2xl:items-start">
         {visibles.map((v) => (
           <Variete key={v.id} v={v} choisie={v.id === varieteChoisie} onChoisir={choisirVariete} />
         ))}
       </ul>
-      {ecartees > 0 && (
-        <button onClick={() => setToutes(!toutes)} className="self-start text-sm font-semibold text-primary underline">
-          {toutes ? 'Masquer les variétés peu adaptées' : `Voir aussi les ${ecartees} variétés peu adaptées`}
-        </button>
-      )}
     </Carte>
+  )
+}
+
+// Avant le semis : on choisit la culture, puis la variété classée pour la zone.
+export default function ChoixVariete() {
+  const [culture, setCulture] = useState('arachide')
+  return (
+    <>
+      <div role="tablist" aria-label="Culture" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-container lg:w-64">
+        {[['arachide', 'Arachide'], ['mil', 'Mil']].map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={culture === id}
+            onClick={() => setCulture(id)}
+            className={`min-h-10 rounded-lg text-sm font-semibold ${culture === id ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <ChoixCulture key={culture} culture={culture} />
+    </>
   )
 }
 
 // Rappel de la variété retenue (utilisé par le semis et l'accueil)
 export function MaVariete({ v, onChanger }) {
-  const n = NIVEAUX[v.niveau]
+  const n = ZONES[v.zone_statut] || ZONES.inconnue
   return (
-    <Carte titre="Ma variété" droite={onChanger && <button onClick={onChanger} className="font-semibold text-primary underline">Changer</button>}>
+    <Carte titre={`Ma variété · ${v.culture === 'mil' ? 'mil' : 'arachide'}`} droite={onChanger && <button onClick={onChanger} className="font-semibold text-primary underline">Changer</button>}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-[15px] font-semibold">{v.nom} <span className="font-normal text-on-surface-variant">({v.cycle_max} j)</span></p>
         <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${n.classe}`}>{n.texte}</span>

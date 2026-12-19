@@ -12,8 +12,8 @@ const DANGER = 'bg-danger-container text-on-danger-container'
 const NEUTRE = 'bg-surface-container text-on-surface-variant'
 
 // Période où le manque d'eau coûte le plus cher : de 30 à 70 jours après le semis (Cirad).
-// Même valeur que PERIODE_SENSIBLE dans pauses_seches/pauses.py (Django ne l'envoie pas encore).
-const PERIODE_SENSIBLE = [30, 70]
+// Django l'envoie dans `periode_sensible` (arachide : 30 à 70 jours ; mil : la floraison de la variété).
+const PERIODE_SENSIBLE_ARACHIDE = [30, 70]
 
 // Le champ `etat` et le message viennent de Django (pauses_seches/pauses.py : evaluer_alerte).
 const ETATS = {
@@ -36,12 +36,12 @@ function Tuile({ icone, label, valeur, sous }) {
 
 // ---------------------------------------------------------------- alerte
 
-function Alerte({ a }) {
+function Alerte({ a, culture }) {
   const e = ETATS[a.etat] || ETATS.aucune
   return (
     <section aria-label="Alerte de manque d’eau" className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-headline text-[15px] font-semibold">Manque d’eau · arachide</h2>
+        <h2 className="font-headline text-[15px] font-semibold">Manque d’eau · {culture === 'mil' ? 'mil' : 'arachide'}</h2>
         <span className={`px-2 py-0.5 rounded-md text-xs font-semibold text-right ${e.classe}`}>{e.texte}</span>
       </div>
       <div className={`rounded-xl p-3 flex items-start gap-3 ${e.classe}`}>
@@ -120,7 +120,7 @@ function Situation({ r }) {
 
 const L = { w: 640, h: 236, g: 38, d: 14, t: 20, b: 26 }
 
-function Courbe({ jours }) {
+function Courbe({ jours, periode }) {
   const n = jours.length
   const pw = L.w - L.g - L.d
   const ph = L.h - L.t - L.b
@@ -129,7 +129,7 @@ function Courbe({ jours }) {
   const y = (v) => L.t + ph * (1 - v / ymax)
   const ligne = (cle) => jours.map((j, i) => `${x(i).toFixed(1)},${y(j[cle]).toFixed(1)}`).join(' ')
 
-  const sensibles = jours.map((j, i) => (j.jas >= PERIODE_SENSIBLE[0] && j.jas <= PERIODE_SENSIBLE[1] ? i : -1)).filter((i) => i >= 0)
+  const sensibles = jours.map((j, i) => (j.jas >= periode[0] && j.jas <= periode[1] ? i : -1)).filter((i) => i >= 0)
   const iPrev = jours.findIndex((j) => j.prevision)
   const pas = Math.max(1, Math.round(n / 5))
   const reperes = jours.map((j, i) => i).filter((i) => i % pas === 0)
@@ -198,6 +198,7 @@ function Cle({ couleur, texte, ligne }) {
 }
 
 function Suivi({ r }) {
+  const periode = r.periode_sensible || PERIODE_SENSIBLE_ARACHIDE
   const jours = r.jours || []
   if (jours.length < 2)
     return (
@@ -208,14 +209,14 @@ function Suivi({ r }) {
   const nbStress = jours.filter((j) => j.stress && !j.prevision).length
   return (
     <Carte titre="Réserve en eau depuis le semis" droite={`${jours.length} jours`}>
-      <Courbe jours={jours} />
+      <Courbe jours={jours} periode={periode} />
       <BarresPluie jours={jours} />
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-on-surface-variant">
         <Cle couleur="var(--color-primary)" texte="Réserve du sol" ligne="plein" />
         <Cle couleur="var(--color-warning)" texte="Seuil de stress" ligne="tirets" />
         <Cle couleur="var(--color-on-surface-variant)" texte="Capacité maximale" ligne="tirets" />
         <Cle couleur="var(--color-danger)" texte="Jour de stress" />
-        <Cle couleur="var(--color-warning-container)" texte={`Période sensible (jours ${PERIODE_SENSIBLE[0]} à ${PERIODE_SENSIBLE[1]})`} />
+        <Cle couleur="var(--color-warning-container)" texte={periode[0] === periode[1] ? `Floraison (jour ${periode[0]})` : `Période sensible (jours ${periode[0]} à ${periode[1]})`} />
         {jours.some((j) => j.prevision) && <Cle couleur="var(--color-surface-container)" texte="Prévision" />}
       </ul>
       <p className="text-sm">
@@ -233,7 +234,7 @@ function Contenu({ r }) {
   const p = r.parametres || {}
   return (
     <>
-      <Alerte a={r.alerte} />
+      <Alerte a={r.alerte} culture={r.culture} />
       <Situation r={r} />
       <Suivi r={r} />
       <p className="text-xs text-on-surface-variant px-1">
@@ -256,7 +257,7 @@ export default function SectionHivernage({ position, maPosition, onPhase }) {
       {!campagne && <Etapes cible="l’hivernage" onPhase={onPhase} />}
       <Campagne maPosition={maPosition} />
       {campagne ? (
-        <Appel genre="campagne" nom="pauses" position={position} params={paramsCampagne(campagne)} titre="Suivi hydrique · arachide">
+        <Appel genre="campagne" nom="pauses" position={position} params={paramsCampagne(campagne)} titre={`Suivi hydrique · ${campagne.culture === 'mil' ? 'mil' : 'arachide'}`}>
           {(r) => <Contenu r={r} />}
         </Appel>
       ) : null}

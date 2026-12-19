@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Alertes, ETATS, Icone, Situation } from '../components/Cartes.jsx'
 import SatelliteParcelle from '../components/SatelliteParcelle.jsx'
-import { NIVEAUX, useVarietesAdaptees } from '../lib/adaptation.js'
 import { aujourdhuiIso, useExploitation } from '../lib/exploitation.js'
 import { Appel, Personnaliser, WidgetDonnee } from '../components/Widgets.jsx'
 import { useBesoins } from '../lib/appels.js'
@@ -40,13 +39,10 @@ function CarteSemis({ position, aller }) {
   )
 }
 
-// Annonce des variétés adaptées à la zone, puis rappel de la campagne : c'est l'entrée du parcours semis, hivernage, récolte.
+// Rappel de la campagne en cours, ou invitation à en démarrer une (la culture et la variété se choisissent dans Analyses > Avant semis).
 function CarteCampagne({ aller }) {
-  const { parcelle, campagne, varieteChoisie } = useExploitation()
-  const { valeur } = useVarietesAdaptees(parcelle)
+  const { parcelle, campagne } = useExploitation()
   if (!parcelle) return null
-  const liste = valeur?.varietes || []
-  const choisie = liste.find((v) => v.id === (campagne?.varieteId ?? varieteChoisie))
   const bouton = 'min-h-11 rounded-xl bg-primary text-on-primary text-sm font-semibold flex items-center justify-center gap-2'
 
   if (campagne) {
@@ -55,7 +51,7 @@ function CarteCampagne({ aller }) {
       <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
         <h2 className="font-headline text-[15px] font-semibold">Ma campagne</h2>
         <p className="text-sm">
-          Arachide {campagne.variete} · jour {jour} sur {campagne.cycle}
+          {campagne.culture === 'mil' ? 'Mil' : 'Arachide'} {campagne.variete} · jour {jour} sur {campagne.cycle}
         </p>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => aller('analyses', 'hivernage')} className={bouton}>Hivernage</button>
@@ -64,32 +60,11 @@ function CarteCampagne({ aller }) {
       </section>
     )
   }
-  if (choisie) {
-    return (
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
-        <h2 className="font-headline text-[15px] font-semibold">Variété choisie : {choisie.nom}</h2>
-        <p className="text-sm text-on-surface-variant">Indiquez votre date de semis pour suivre l’hivernage et la récolte.</p>
-        <button onClick={() => aller('analyses', 'semis')} className={bouton}>Continuer</button>
-      </section>
-    )
-  }
-  const retenues = liste.filter((v) => v.niveau === 'adaptee').slice(0, 3)
   return (
     <section className="bg-surface-container-lowest border border-secondary-green rounded-2xl p-4 flex flex-col gap-3">
-      <h2 className="font-headline text-[15px] font-semibold">Variétés adaptées à votre zone</h2>
-      {retenues.length > 0 ? (
-        <ul className="flex flex-col gap-1.5">
-          {retenues.map((v) => (
-            <li key={v.id} className="flex items-center justify-between gap-2 text-sm">
-              <span className="font-semibold">{v.nom} <span className="font-normal text-on-surface-variant">({v.cycle_max} j)</span></span>
-              <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${NIVEAUX[v.niveau].classe}`}>{NIVEAUX[v.niveau].texte}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-on-surface-variant">Comparez les variétés du catalogue pour votre parcelle.</p>
-      )}
-      <button onClick={() => aller('analyses', 'semis')} className={bouton}>Choisir ma variété</button>
+      <h2 className="font-headline text-[15px] font-semibold">Ma campagne</h2>
+      <p className="text-sm text-on-surface-variant">Regardez les fenêtres de semis, choisissez votre culture et votre variété, puis démarrez votre campagne.</p>
+      <button onClick={() => aller('analyses', 'semis')} className={bouton}>Préparer mon semis</button>
     </section>
   )
 }
@@ -104,17 +79,18 @@ export default function Accueil({ user, position, lieu, alertes, aller, onChange
   const prenom = user.prenom || user.email
   const { choisis, basculer } = useWidgets()
   const [reglage, setReglage] = useState(false)
+  const { parcelle } = useExploitation()
 
   return (
-    <div className="max-w-2xl lg:max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 lg:px-8 pt-4 lg:pt-8 pb-24 lg:pb-10 flex flex-col gap-4 xl:grid xl:grid-cols-12 xl:gap-6 xl:items-start">
+    <div className="max-w-2xl lg:max-w-[1400px] mx-auto px-4 lg:px-8 pt-4 lg:pt-8 pb-24 lg:pb-10 flex flex-col gap-4 xl:grid xl:grid-cols-12 xl:gap-6 xl:items-start">
       <header className="flex items-center justify-between gap-3 xl:col-span-12">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold shrink-0 uppercase">
+          <div className="w-11 h-11 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold shrink-0 uppercase lg:hidden">
             {prenom[0]}
           </div>
           <div className="min-w-0">
-            <h1 className="font-headline text-lg font-semibold truncate">Bonjour, {prenom}</h1>
-            <p className="flex items-center gap-1 text-xs text-on-surface-variant">
+            <h1 className="font-headline text-lg font-semibold truncate lg:text-4xl lg:font-bold lg:tracking-tight">Bonjour, {prenom}</h1>
+            <p className="flex items-center gap-1 text-xs text-on-surface-variant lg:text-base lg:mt-1">
               <Icone nom="location_on" className="text-[15px] text-secondary-green" />
               <span className="truncate">{lieu}</span>
               <button onClick={onChanger} className="ml-1 font-semibold text-primary underline shrink-0">
@@ -123,10 +99,23 @@ export default function Accueil({ user, position, lieu, alertes, aller, onChange
             </p>
           </div>
         </div>
+        {parcelle && (
+          <p className="hidden lg:block text-base text-on-surface-variant ml-auto mr-4 text-right">
+            Parcelle suivie : <strong className="text-on-surface">{parcelle.nom}</strong>
+            {parcelle.surface_ha != null && ` (${String(parcelle.surface_ha).replace('.', ',')} ha)`}
+            <span className="block text-sm">{new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          </p>
+        )}
+        <button
+          onClick={() => onTracer(null)}
+          className="hidden lg:inline-flex items-center gap-2 min-h-11 px-5 rounded-xl bg-primary-container text-on-primary-container text-sm font-semibold shrink-0"
+        >
+          <Icone nom="satellite_alt" className="text-[20px]" /> Délimiter une parcelle
+        </button>
         <button
           onClick={() => aller('alertes')}
           aria-label={`Alertes (${alertes.length})`}
-          className="relative w-11 h-11 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center shrink-0"
+          className="relative w-11 h-11 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center shrink-0 lg:hidden"
         >
           <Icone nom="notifications" />
           {alertes.length > 0 && <span className="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full bg-danger" />}
@@ -134,7 +123,7 @@ export default function Accueil({ user, position, lieu, alertes, aller, onChange
       </header>
 
       {/* Tableau de bord : seulement les données que l'utilisateur a choisies */}
-      <section aria-label="Mon tableau de bord" className="flex flex-col gap-4 xl:col-span-7">
+      <section aria-label="Mon tableau de bord" className="flex flex-col gap-4 xl:col-span-8">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-headline text-[15px] font-semibold">Mon tableau de bord</h2>
           <button
@@ -161,7 +150,7 @@ export default function Accueil({ user, position, lieu, alertes, aller, onChange
       </section>
 
       {/* Colonne de droite sur grand écran (1280 px et plus) ; sur téléphone, la suite de la page, dans le même ordre */}
-      <div className="flex flex-col gap-4 xl:col-span-5">
+      <div className="flex flex-col gap-4 xl:col-span-4">
         <CarteCampagne aller={aller} />
         <CarteSemis position={position} aller={aller} />
 

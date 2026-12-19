@@ -1,0 +1,83 @@
+{
+  "source": "Catalogue officiel des espèces et des variétés cultivées au Sénégal",
+  "regle": "Cycle retenu : la valeur haute de l'intervalle du catalogue. null = non renseigné dans catalogue.json.",
+  "varietes": [
+    {
+      "nom": "Souna 3",
+      "cycle_min": 85,
+      "cycle_max": 95,
+      "floraison_50": "56",
+      "photosensibilite": "Faible",
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones : Fatick, Kaolack et Tambacounda)",
+      "rendement_potentiel_grains": "2,4 – 3,5 t/ha",
+      "poids_1000_grains": "7,6 gr"
+    },
+    {
+      "nom": "IBV 8001",
+      "cycle_min": 90,
+      "cycle_max": 90,
+      "floraison_50": "54",
+      "photosensibilite": null,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (Kaolack et Fatick)",
+      "rendement_potentiel_grains": "2,4 – 3,4 t/ha",
+      "poids_1000_grains": "9 gr"
+    },
+    {
+      "nom": "IBV 8004",
+      "cycle_min": 75,
+      "cycle_max": 85,
+      "floraison_50": "55",
+      "photosensibilite": null,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (Thiès, Diourbel et Louga)",
+      "rendement_potentiel_grains": "1 – 2,6 t/ha",
+      "poids_1000_grains": "8,2 gr"
+    },
+    {
+      "nom": "IBMV 8402",
+      "cycle_min": 75,
+      "cycle_max": 95,
+      "floraison_50": "50",
+      "photosensibilite": null,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones : Thiès et Diourbel)",
+      "rendement_potentiel_grains": "2 t/ha",
+      "poids_1000_grains": "8,5 gr"
+    },
+    {
+      "nom": "ISMI 9507",
+      "cycle_min": 85,
+      "cycle_max": 85,
+      "floraison_50": "60",
+      "photosensibilite": null,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones : Thiès et Diourbel)",
+      "rendement_potentiel_grains": "2,5 t/ha",
+      "poids_1000_grains": "8,5 gr"
+    },
+    {
+      "nom": "Gawane",
+      "cycle_min": 85,
+      "cycle_max": 85,
+      "floraison_50": "60",
+      "photosensibilite": null,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones : Thiès et Diourbel)",
+      "rendement_potentiel_grains": "2,5 t/ha",
+      "poids_1000_grains": "11,3 gr"
+    },
+    {
+      "nom": "Thialack 2",
+      "cycle_min": 95,
+      "cycle_max": 95,
+      "floraison_50": "70",
+      "photosensibilite": "Faible",
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones : Fatick et Kaolack)",
+      "rendement_potentiel_grains": "2 – 3 t/ha",
+      "poids_1000_grains": "7,5 gr"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ from pauses_seches import suivi
 
 from .config import CYCLE_MAX_JOURS, CYCLE_MIN_JOURS
 from .regles import evaluer_recolte
+from .regles_mil import evaluer_recolte_mil
 
 log = logging.getLogger(__name__)
 
@@ -40,12 +41,14 @@ class RecolteView(APIView):
 
     def get(self, request):
         campagne = None
+        culture = "arachide"
         if "campagne" in request.query_params:
             campagne = campagne_de(request)
             if isinstance(campagne, Response):
                 return campagne
             position, semis, cycle = position_de(campagne), campagne.date_semis, campagne.cycle_jours
             variete = campagne.variete.nom
+            culture = campagne.variete.culture.code
         else:
             position = _position(request)
             if isinstance(position, Response):
@@ -65,11 +68,16 @@ class RecolteView(APIView):
         meteo = appeler("meteo", *position)
         if not (pluvio.get("ok") and meteo.get("ok")):
             return Response({"ok": False, "erreur": "Météo indisponible pour le moment."})
-        return Response({"ok": True, **evaluer_recolte(semis, cycle, pluvio["pluie_jour"], meteo["previsions"],
-                                                       wrsi=self._wrsi(campagne, variete, position, semis, cycle))})
+        wrsi = self._wrsi(campagne, variete, position, semis, cycle, culture)
+        if culture == "mil":
+            resultat = evaluer_recolte_mil(semis, min(campagne.variete.cycle_min, cycle), cycle,
+                                           pluvio["pluie_jour"], wrsi=wrsi)
+        else:
+            resultat = evaluer_recolte(semis, cycle, pluvio["pluie_jour"], meteo["previsions"], wrsi=wrsi)
+        return Response({"ok": True, **resultat})
 
     @staticmethod
-    def _wrsi(campagne, variete, position, semis, cycle):
+    def _wrsi(campagne, variete, position, semis, cycle, culture):
         """WRSI de la campagne, ou None : sans variété connue ou si le bilan hydrique est indisponible,
         la récolte donne quand même son conseil, sans la condition sur l'eau."""
         if campagne is not None and campagne.statut == "terminee" and campagne.wrsi_final is not None:
@@ -77,7 +85,7 @@ class RecolteView(APIView):
         if not variete:
             return None
         try:
-            return suivi.wrsi_campagne(*position, variete, semis, cycle, date.today())
+            return suivi.wrsi_campagne(*position, variete, semis, cycle, date.today(), culture=culture)
         except Exception:  # panne de données : on ne bloque jamais le conseil de récolte
             log.exception("WRSI indisponible")
             return None

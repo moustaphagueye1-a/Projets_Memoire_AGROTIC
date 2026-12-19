@@ -64,8 +64,10 @@ export default function Application({ user, onLogout }) {
         parcelle={trace ? trace.parcelle : ex.parcelle}
         depart={p.position}
         onValide={() => {
+          const retour = trace?.retour
           setTrace(null)
-          aller('accueil')
+          if (retour) aller('analyses', retour)
+          else aller('accueil')
         }}
         onAnnuler={() => (trace ? setTrace(null) : setPlusTard(true))}
       />
@@ -87,11 +89,13 @@ export default function Application({ user, onLogout }) {
           onTracer={(parcelle) => setTrace({ parcelle })}
         />
       )}
-      {onglet === 'analyses' && <Analyses position={p.position} phase={phase} onPhase={setPhase} />}
+      {onglet === 'analyses' && (
+        <Analyses position={p.position} phase={phase} onPhase={setPhase} onTracer={(parcelle) => setTrace({ parcelle, retour: 'demarrer' })} />
+      )}
       {onglet === 'assistant' && <Assistant />}
       {onglet === 'alertes' && <Alertes alertes={alertes} />}
       {onglet === 'profil' && <Profil user={user} lieu={p.lieu} onChanger={p.changerPosition} onLogout={quitter} />}
-      <Navigation actif={onglet} onChoisir={aller} nbAlertes={alertes.length} />
+      <Navigation actif={onglet} onChoisir={aller} nbAlertes={alertes.length} prenom={user.prenom || user.email} lieu={p.lieu} />
     </div>
   )
 }

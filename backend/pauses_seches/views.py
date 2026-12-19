@@ -48,7 +48,8 @@ class PausesView(APIView):
             if isinstance(campagne, Response):
                 return campagne
             lat, lon = position_de(campagne)
-            variete = {"nom": campagne.variete.nom, "cycle_max": campagne.cycle_jours}
+            variete = {"nom": campagne.variete.nom, "cycle_max": campagne.cycle_jours,
+                       "culture": campagne.variete.culture.code}
             semis = campagne.date_semis
         else:
             position = _position(request)

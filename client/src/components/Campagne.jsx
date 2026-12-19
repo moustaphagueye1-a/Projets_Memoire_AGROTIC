@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Carte } from './Cartes.jsx'
 import Parcelle from './Parcelle.jsx'
-import { NIVEAUX, useVarietesAdaptees } from '../lib/adaptation.js'
+import { ZONES, useVarietesAdaptees } from '../lib/adaptation.js'
 import {
   aujourdhuiIso,
   choisirVariete,
@@ -30,10 +30,10 @@ function Details({ v }) {
         Résistance à la sécheresse :
         <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${classe}`}>{v.resistance_libelle.toLowerCase()}</span>
       </p>
-      {v.niveau && (
+      {v.zone_statut && (
         <p className="flex items-center gap-2">
           Dans votre zone :
-          <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${NIVEAUX[v.niveau].classe}`}>{NIVEAUX[v.niveau].texte}</span>
+          <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${ZONES[v.zone_statut].classe}`}>{ZONES[v.zone_statut].texte}</span>
         </p>
       )}
       {v.zones && <p className="text-on-surface-variant">Zones : {v.zones}</p>}
@@ -41,16 +41,20 @@ function Details({ v }) {
   )
 }
 
-function Formulaire({ campagne, onFini }) {
+export function Formulaire({ campagne, onFini }) {
   const cat = useVarietes()
   const { parcelle, varieteChoisie } = useExploitation()
-  const adapt = useVarietesAdaptees(parcelle).valeur?.varietes // classées pour la zone, sinon catalogue brut
   const [semis, setSemis] = useState(campagne?.semis || '')
   const depart = campagne?.varieteId ?? varieteChoisie
-  const [varieteId, setVarieteId] = useState(depart ? String(depart) : '')
+  const [varieteSel, setVarieteSel] = useState(null) // null : on suit la variété choisie dans « Avant semis »
+  const [cultureSel, setCultureSel] = useState(null)
   const [erreur, setErreur] = useState('')
   const [occupe, setOccupe] = useState(false)
-  const liste = adapt || cat.liste
+  const culture = cultureSel ?? campagne?.culture ?? cat.liste.find((v) => v.id === depart)?.culture ?? 'arachide'
+  const mil = culture === 'mil'
+  const adaptees = useVarietesAdaptees(parcelle, culture).valeur?.varietes // classées pour la zone, sinon catalogue brut
+  const liste = adaptees || cat.liste.filter((v) => (v.culture || 'arachide') === culture)
+  const varieteId = varieteSel ?? (depart && liste.some((v) => v.id === depart) ? String(depart) : '')
   const choisie = liste.find((v) => String(v.id) === varieteId)
 
   async function envoyer(e) {
@@ -66,45 +70,43 @@ function Formulaire({ campagne, onFini }) {
   }
 
   return (
-    <Carte titre="Ma campagne d’arachide">
+    <Carte titre={`Ma campagne ${mil ? 'de mil' : 'd’arachide'}`}>
       <form onSubmit={envoyer} className="flex flex-col gap-3">
         <p className="text-sm text-on-surface-variant">
           L’hivernage et la récolte suivent votre champ : indiquez votre date de semis et votre variété.
         </p>
         <div className="flex flex-col gap-1">
+          <label htmlFor="culture" className="text-xs font-semibold">Culture</label>
+          <select id="culture" value={culture} disabled={!!campagne} onChange={(e) => { setCultureSel(e.target.value); setVarieteSel('') }} className={champ}>
+            <option value="arachide">Arachide</option>
+            <option value="mil">Mil</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
           <label htmlFor="variete" className="text-xs font-semibold">Variété</label>
-          {(adapt || cat.etat === 'ok') && (
+          {(adaptees || cat.etat === 'ok') && (
             <select
               id="variete"
               required
               value={varieteId}
               onChange={(e) => {
-                setVarieteId(e.target.value)
+                setVarieteSel(e.target.value)
                 choisirVariete(Number(e.target.value))
               }}
               className={champ}
             >
               <option value="" disabled>Choisir une variété</option>
-              {adapt ? (
-                <>
-                  <optgroup label="Adaptées ou possibles dans votre zone">
-                    {adapt.filter((v) => v.niveau !== 'peu_adaptee').map((v) => (
-                      <option key={v.id} value={v.id}>{libelleVariete(v)}</option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Peu adaptées à votre zone">
-                    {adapt.filter((v) => v.niveau === 'peu_adaptee').map((v) => (
-                      <option key={v.id} value={v.id}>{libelleVariete(v)}</option>
-                    ))}
-                  </optgroup>
-                </>
+              {adaptees ? (
+                adaptees.map((v) => (
+                  <option key={v.id} value={v.id}>{libelleVariete(v)}</option>
+                ))
               ) : (
-                cat.liste.map((v) => <option key={v.id} value={v.id}>{libelleVariete(v)}</option>)
+                liste.map((v) => <option key={v.id} value={v.id}>{libelleVariete(v)}</option>)
               )}
             </select>
           )}
-          {!adapt && (cat.etat === 'chargement' || cat.etat === 'attente') && <p className="text-sm text-on-surface-variant">Chargement des variétés…</p>}
-          {!adapt && cat.etat === 'erreur' && (
+          {!adaptees && (cat.etat === 'chargement' || cat.etat === 'attente') && <p className="text-sm text-on-surface-variant">Chargement des variétés…</p>}
+          {!adaptees && cat.etat === 'erreur' && (
             <div className="flex flex-col items-start gap-1">
               <p role="alert" className="text-sm text-on-surface-variant">{cat.erreur}</p>
               <button type="button" onClick={cat.recharger} className="text-sm font-semibold text-primary underline">Réessayer</button>
@@ -118,7 +120,7 @@ function Formulaire({ campagne, onFini }) {
         {choisie && <Details v={choisie} />}
         {erreur && <p role="alert" className="text-sm text-danger">{erreur}</p>}
         <div className="flex gap-2">
-          <button disabled={(!adapt && cat.etat !== 'ok') || occupe} className="flex-1 min-h-12 rounded-xl bg-primary text-on-primary text-sm font-semibold disabled:opacity-50">
+          <button disabled={(!adaptees && cat.etat !== 'ok') || occupe} className="flex-1 min-h-12 rounded-xl bg-primary text-on-primary text-sm font-semibold disabled:opacity-50">
             {occupe ? 'Enregistrement…' : 'Enregistrer ma campagne'}
           </button>
           {campagne && (
@@ -181,7 +183,7 @@ export default function Campagne({ maPosition, sansParcelle = false }) {
               }
             >
               <p className="text-sm">
-                Arachide · {campagne.variete} ({campagne.cycle} j) · semée le {jourLong(campagne.semis)}
+                {campagne.culture === 'mil' ? 'Mil' : 'Arachide'} · {campagne.variete} ({campagne.cycle} j) · semée le {jourLong(campagne.semis)}
               </p>
               {erreur && <p role="alert" className="text-sm text-danger">{erreur}</p>}
               {confirmer ? (

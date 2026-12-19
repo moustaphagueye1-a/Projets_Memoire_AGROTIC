@@ -47,7 +47,7 @@ export const getFonction = (nom, lat, lon) => request(`/fonctions/${nom}/${posit
 // Récolte : le résultat dépend de la culture de l'agriculteur (date de semis, cycle de la variété)
 // Exploitation de l'agriculteur : variétés (catalogue), parcelles et campagnes enregistrées en base
 const EXPLOITATION = '/exploitation'
-export const getVarietes = () => request(`${EXPLOITATION}/varietes/?culture=arachide`, undefined, 'GET', ROOT)
+export const getVarietes = () => request(`${EXPLOITATION}/varietes/`, undefined, 'GET', ROOT) // toutes les cultures ; chaque variété porte sa culture
 export const getParcelles = () => request(`${EXPLOITATION}/parcelles/`, undefined, 'GET', ROOT)
 export const creerParcelle = (nom, lat, lon) =>
   request(`${EXPLOITATION}/parcelles/`, { nom, latitude: lat, longitude: lon }, 'POST', ROOT)
@@ -55,6 +55,7 @@ export const supprimerParcelle = (id) => request(`${EXPLOITATION}/parcelles/${id
 export const getCampagnes = (parcelleId) => request(`${EXPLOITATION}/campagnes/?parcelle=${parcelleId}`, undefined, 'GET', ROOT)
 export const creerCampagne = (donnees) => request(`${EXPLOITATION}/campagnes/`, donnees, 'POST', ROOT)
 export const modifierCampagne = (id, donnees) => request(`${EXPLOITATION}/campagnes/${id}/`, donnees, 'PATCH', ROOT)
+export const supprimerCampagneApi = (id) => request(`${EXPLOITATION}/campagnes/${id}/`, undefined, 'DELETE', ROOT)
 export const terminerCampagneApi = (id) => request(`${EXPLOITATION}/campagnes/${id}/terminer/`, {}, 'POST', ROOT)
 
 // Récolte et pauses sèches d'une campagne enregistrée : position, semis, cycle et variété viennent de la base
@@ -67,6 +68,6 @@ export const creerParcelleContour = (nom, contour) =>
 export const modifierParcelle = (id, donnees) => request(`${EXPLOITATION}/parcelles/${id}/`, donnees, 'PATCH', ROOT)
 export const getSatellite = (id) => request(`${EXPLOITATION}/parcelles/${id}/satellite/`, undefined, 'GET', ROOT)
 
-// Variétés d'arachide classées pour la zone d'une parcelle
-export const getVarietesAdaptees = (parcelleId) =>
-  request(`${EXPLOITATION}/varietes/adaptees/?parcelle=${parcelleId}`, undefined, 'GET', ROOT)
+// Variétés (arachide ou mil) classées pour la zone d'une parcelle
+export const getVarietesAdaptees = (parcelleId, culture = 'arachide') =>
+  request(`${EXPLOITATION}/varietes/adaptees/?parcelle=${parcelleId}&culture=${culture}`, undefined, 'GET', ROOT)
