@@ -16,6 +16,8 @@ from .regles_mil import evaluer_recolte_mil
 
 log = logging.getLogger(__name__)
 
+SANS_REGLE_RECOLTE = {"mais": "maïs", "sorgho": "sorgho"}
+
 
 def _position(request):
     """(lat, lon) de la requête, ou une réponse d'erreur 400."""
@@ -64,9 +66,9 @@ class RecolteView(APIView):
             return Response({"detail": f"Date de semis dans le futur ou cycle hors limites "
                                        f"({CYCLE_MIN_JOURS} à {CYCLE_MAX_JOURS} jours)."},
                             status=status.HTTP_400_BAD_REQUEST)
-        if culture == "mais":
-            # Aucune règle de récolte sourcée pour le maïs : on ne reprend pas celle de l'arachide.
-            return Response({"ok": False, "erreur": "L'alerte de récolte du maïs n'est pas encore disponible."})
+        if culture in SANS_REGLE_RECOLTE:
+            # Aucune règle de récolte sourcée pour le maïs ni le sorgho : on ne reprend pas celle de l'arachide.
+            return Response({"ok": False, "erreur": f"L'alerte de récolte du {SANS_REGLE_RECOLTE[culture]} n'est pas encore disponible."})
         pluvio = appeler("pluviometrie", *position)
         meteo = appeler("meteo", *position)
         if not (pluvio.get("ok") and meteo.get("ok")):

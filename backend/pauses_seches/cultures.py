@@ -30,6 +30,15 @@ CULTURES = {
     # Racines de 0,30 à 1,00 m et p = 0,50 : fiche FAO « maïs » (le p de 0,80 donné pour le dernier
     # stade n'est pas repris : le modèle utilise un seul p).
     "mais": Parametres("mais", (20, 35, 40, 30), 0.30, 1.20, 0.60, 0.30, 1.00, 0.50),
+    # Sorgho (grain) : valeurs de référence FAO-56, non calibrées au Sahel (aucun Kc du sorgho mesuré au Sénégal).
+    # Stades : tableau 11, ligne « USA, Pakistan, Méditerranée » (semis mai-juin), faute de ligne Afrique de
+    # l'Ouest. La FAO imprime 130 jours pour une somme de 125. Une seconde ligne, « région aride » (semis
+    # mars-avril), donne 20/35/45/30 : elle n'est pas retenue, le semis sénégalais se fait en juin-juillet.
+    # Kc initial 0,30 : tableau 12, d'après une recopie (irrigationcalculators.com), la colonne n'étant pas
+    # lisible sur fao.org ; à confirmer dans le PDF. Kc mi-saison 1,05 : milieu de l'intervalle 1,00 à 1,10
+    # du tableau 12. Kc de fin 0,55 : tableau 12. p = 0,55 : tableau 22.
+    # Racines : haut de l'intervalle FAO (1 à 2 m), culture pluviale, comme le mil.
+    "sorgho": Parametres("sorgho", (20, 35, 40, 30), 0.30, 1.05, 0.55, 0.20, 2.00, 0.55),
 }
 ARACHIDE = CULTURES["arachide"]
 PERIODE_SENSIBLE_ARACHIDE = (30, 70)  # jours après semis (Cirad)
@@ -62,4 +71,14 @@ def periode_sensible(code, variete):
                 fins = pauses.fins_stades(v["cycle_max"], CULTURES["mais"])
                 return (fins[1] + 1, fins[2])
         raise ValueError(f"Variété de maïs inconnue : « {variete} ».")
+    if code == "sorgho":
+        # Le catalogue donne le jour des 50 % de panicules, mais la période sensible retenue est la
+        # mi-saison FAO, comme pour le maïs : la floraison s'y trouve, et aucune source locale ne donne
+        # la largeur d'une fenêtre autour du jour des 50 % de panicules.
+        from . import pauses  # import tardif : pauses importe déjà ce module
+        for v in varietes("sorgho"):
+            if v["nom"] == variete:
+                fins = pauses.fins_stades(v["cycle_max"], CULTURES["sorgho"])
+                return (fins[1] + 1, fins[2])
+        raise ValueError(f"Variété de sorgho inconnue : « {variete} ».")
     raise ValueError(f"Culture non prise en charge : {code}")

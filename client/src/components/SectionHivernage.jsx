@@ -13,7 +13,7 @@ const DANGER = 'bg-danger-container text-on-danger-container'
 const NEUTRE = 'bg-surface-container text-on-surface-variant'
 
 // Période où le manque d'eau coûte le plus cher : de 30 à 70 jours après le semis (Cirad).
-// Django l'envoie dans `periode_sensible` (arachide : 30 à 70 jours ; mil : la floraison de la variété ; maïs : la mi-saison).
+// Django l'envoie dans `periode_sensible` (arachide : 30 à 70 jours ; mil : la floraison de la variété ; maïs et sorgho : la mi-saison).
 const PERIODE_SENSIBLE_ARACHIDE = [30, 70]
 
 // Le champ `etat` et le message viennent de Django (pauses_seches/pauses.py : evaluer_alerte).

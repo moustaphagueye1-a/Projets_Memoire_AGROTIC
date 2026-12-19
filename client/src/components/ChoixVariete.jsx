@@ -21,12 +21,21 @@ function Fiche({ v }) {
   const r = v.resistances || {}
   const mil = v.culture === 'mil'
   const mais = v.culture === 'mais'
+  const sorgho = v.culture === 'sorgho'
   return (
     <dl className="flex flex-col gap-1.5 pt-2">
       <Ligne label="Groupe" valeur={v.groupe} />
       <Ligne label="Cycle" valeur={`${v.cycle_min === v.cycle_max ? v.cycle_max : `${v.cycle_min} à ${v.cycle_max}`} jours`} />
       <Ligne label="Résistance à la sécheresse" valeur={reponse(r.resistance_secheresse)} />
-      {mais ? (
+      {sorgho ? (
+        <>
+          <Ligne label="Panicules à 50 %" valeur={v.floraison_50 ? `${v.floraison_50} jours après semis` : ''} />
+          <Ligne label="Photosensibilité" valeur={v.photosensibilite} />
+          <Ligne label="Hauteur de la plante" valeur={v.hauteur_cm ? `${v.hauteur_cm} cm` : ''} />
+          <Ligne label="Rendement potentiel" valeur={v.rendement_potentiel_grains} />
+          <Ligne label="Poids de 1000 grains" valeur={v.poids_1000_grains} />
+        </>
+      ) : mais ? (
         <>
           <Ligne label="Hauteur de la plante" valeur={v.hauteur_cm ? `${v.hauteur_cm} cm` : ''} />
           <Ligne label="Rendement potentiel" valeur={v.rendement_potentiel_grains} />
@@ -91,7 +100,7 @@ function Variete({ v, choisie, onChoisir }) {
   )
 }
 
-// Variétés d'une culture (arachide, mil ou maïs), classées pour la zone de la parcelle.
+// Variétés d'une culture (arachide, mil, maïs ou sorgho), classées pour la zone de la parcelle.
 function ChoixCulture({ culture }) {
   const { parcelle, varieteChoisie } = useExploitation()
   const { valeur, erreur, chargement, recharger } = useVarietesAdaptees(parcelle, culture)
@@ -175,7 +184,7 @@ export default function ChoixVariete() {
   const [culture, setCulture] = useState('arachide')
   return (
     <>
-      <div role="tablist" aria-label="Culture" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface-container lg:w-96">
+      <div role="tablist" aria-label="Culture" className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-surface-container lg:w-[30rem]">
         {CULTURES.map(([id, label]) => (
           <button
             key={id}

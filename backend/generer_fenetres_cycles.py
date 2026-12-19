@@ -3,7 +3,7 @@
 À lancer depuis le dossier backend :  python generer_fenetres_cycles.py
 Mêmes règles et mêmes pluies que generer_fenetres.py (faux départ ANACIM, fin de saison), appliquées aux
 cycles de toutes les variétés du catalogue et non plus aux quatre cycles de l'étude de départ.
-Lit : pluies_kaolack_chirps.csv, pauses_seches/varietes_arachide.json, varietes_mil.json et varietes_mais.json. Écrit : exploitation/fenetres_par_cycle.json
+Lit : pluies_kaolack_chirps.csv, pauses_seches/varietes_arachide.json, varietes_mil.json, varietes_mais.json et varietes_sorgho.json. Écrit : exploitation/fenetres_par_cycle.json
 """
 import json
 
@@ -17,6 +17,7 @@ if __name__ == "__main__":
     catalogue = json.load(open("pauses_seches/varietes_arachide.json", encoding="utf-8"))["varietes"]
     catalogue += json.load(open("pauses_seches/varietes_mil.json", encoding="utf-8"))["varietes"]  # la règle de semis est la même
     catalogue += json.load(open("pauses_seches/varietes_mais.json", encoding="utf-8"))["varietes"]  # idem pour le maïs
+    catalogue += json.load(open("pauses_seches/varietes_sorgho.json", encoding="utf-8"))["varietes"]  # idem pour le sorgho
     annees = range(ANNEES_ETUDE[0], ANNEES_ETUDE[1] + 1)
     par_cycle = {}
     for cycle in sorted({v["cycle_max"] for v in catalogue}):

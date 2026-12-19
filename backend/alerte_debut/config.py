@@ -41,6 +41,11 @@ VARIETES = {
     "mais_80": ("Maïs Xéewel Gi, Noor 96, Doo Mer, Sooror, Gaaw Na (80 j)", 80),
     "mais_95": ("Maïs Jaboot (95 j)", 95),
     "mais_100": ("Maïs Goor Yomboul, Yaayi Séex (100 j)", 100),
+    # Sorgho : cycle du catalogue officiel (une seule valeur par variété)
+    "sorgho_90": ("Sorgho CE 151-262, CE 180-33 (90 j)", 90),
+    "sorgho_100": ("Sorgho CE 145-66, CE 196-7-2-1 (100 j)", 100),
+    "sorgho_105": ("Sorgho Faourou, Darou (105 j)", 105),
+    "sorgho_110": ("Sorgho F2-20, Nguinthe, Nganda (110 j)", 110),
 }
 
 # Stock d'eau du sol (information « date d'épuisement »).

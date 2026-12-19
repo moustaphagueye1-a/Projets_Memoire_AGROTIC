@@ -1,0 +1,114 @@
+{
+  "source": "Catalogue officiel des espèces et des variétés cultivées au Sénégal (fiches sorgho)",
+  "regle": "Cycle retenu : cycle_maturite du catalogue (une seule valeur par variété). floraison_50 = cycle_50_panicule (jours après semis). hauteur_cm : valeur haute de l'intervalle. null = non renseigné dans le catalogue officiel (resistance_secheresse est vide pour les 9 variétés). Les zones du sorgho sont des pluviométries annuelles (mm), non des régions.",
+  "varietes": [
+    {
+      "nom": "CE 145-66",
+      "cycle_min": 100,
+      "cycle_max": 100,
+      "floraison_50": "75",
+      "photosensibilite": "Faible",
+      "hauteur_cm": 190,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones entre 500 et 700 mm de pluie)",
+      "rendement_potentiel_grains": "2,9 – 5,4 t/ha",
+      "poids_1000_grains": "20 – 25 gr"
+    },
+    {
+      "nom": "CE 151-262",
+      "cycle_min": 90,
+      "cycle_max": 90,
+      "floraison_50": "65",
+      "photosensibilite": "Très faible",
+      "hauteur_cm": 140,
+      "resistance_secheresse": null,
+      "zones": "Cultures irriguée d'hivernage ; pluviale (zones entre 400 et 600 mm de pluie)",
+      "rendement_potentiel_grains": "Irriguée 5 – 6,5 t/ha ; Pluviale 2 – 4,3 t/ha",
+      "poids_1000_grains": "25 – 30 gr"
+    },
+    {
+      "nom": "CE 180-33",
+      "cycle_min": 90,
+      "cycle_max": 90,
+      "floraison_50": "70",
+      "photosensibilite": "Faible",
+      "hauteur_cm": 200,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones entre 400 et 700 mm de pluie)",
+      "rendement_potentiel_grains": "2,8 – 5 t/ha",
+      "poids_1000_grains": "23 – 27 gr"
+    },
+    {
+      "nom": "CE 196-7-2-1",
+      "cycle_min": 100,
+      "cycle_max": 100,
+      "floraison_50": "70",
+      "photosensibilite": "Faible",
+      "hauteur_cm": 190,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones entre 400 et 600 mm de pluie)",
+      "rendement_potentiel_grains": "2,8 – 5 t/ha",
+      "poids_1000_grains": "20 – 25 gr"
+    },
+    {
+      "nom": "F2-20",
+      "cycle_min": 110,
+      "cycle_max": 110,
+      "floraison_50": "85",
+      "photosensibilite": "Faible",
+      "hauteur_cm": 210,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones entre 600 et 900 mm de pluie)",
+      "rendement_potentiel_grains": "3 – 5,3 t/ha",
+      "poids_1000_grains": "22 – 28 gr"
+    },
+    {
+      "nom": "Nguinthe",
+      "cycle_min": 110,
+      "cycle_max": 110,
+      "floraison_50": "80",
+      "photosensibilite": "Absente",
+      "hauteur_cm": 165,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones entre 600 et 800 mm de pluie ; sol deck)",
+      "rendement_potentiel_grains": "2 – 3 t/ha",
+      "poids_1000_grains": "23 gr"
+    },
+    {
+      "nom": "Faourou",
+      "cycle_min": 105,
+      "cycle_max": 105,
+      "floraison_50": "70",
+      "photosensibilite": "Absente",
+      "hauteur_cm": 175,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones entre 600 et 800 mm de pluie ; sol deck)",
+      "rendement_potentiel_grains": "2,5 – 3 t/ha",
+      "poids_1000_grains": "22 gr"
+    },
+    {
+      "nom": "Nganda",
+      "cycle_min": 110,
+      "cycle_max": 110,
+      "floraison_50": "80",
+      "photosensibilite": "Absente",
+      "hauteur_cm": 170,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones entre 600 et 800 mm de pluie ; sol deck)",
+      "rendement_potentiel_grains": "2 – 3 t/ha",
+      "poids_1000_grains": "20 gr"
+    },
+    {
+      "nom": "Darou",
+      "cycle_min": 105,
+      "cycle_max": 105,
+      "floraison_50": "80",
+      "photosensibilite": "Absente",
+      "hauteur_cm": 170,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (zones entre 600 et 800 mm de pluie ; sol deck)",
+      "rendement_potentiel_grains": "2,5 – 3 t/ha",
+      "poids_1000_grains": "26 gr"
+    }
+  ]
+}

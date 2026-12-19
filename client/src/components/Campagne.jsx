@@ -81,6 +81,7 @@ export function Formulaire({ campagne, onFini }) {
             <option value="arachide">Arachide</option>
             <option value="mil">Mil</option>
             <option value="mais">Maïs</option>
+            <option value="sorgho">Sorgho</option>
           </select>
         </div>
         <div className="flex flex-col gap-1">

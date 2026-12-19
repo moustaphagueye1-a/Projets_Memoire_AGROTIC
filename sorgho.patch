@@ -1,0 +1,674 @@
+diff --git a/backend/alerte_debut/config.py b/backend/alerte_debut/config.py
+index cd64578..33efa44 100644
+--- a/backend/alerte_debut/config.py
++++ b/backend/alerte_debut/config.py
+@@ -41,6 +41,11 @@ VARIETES = {
+     "mais_80": ("Maïs Xéewel Gi, Noor 96, Doo Mer, Sooror, Gaaw Na (80 j)", 80),
+     "mais_95": ("Maïs Jaboot (95 j)", 95),
+     "mais_100": ("Maïs Goor Yomboul, Yaayi Séex (100 j)", 100),
++    # Sorgho : cycle du catalogue officiel (une seule valeur par variété)
++    "sorgho_90": ("Sorgho CE 151-262, CE 180-33 (90 j)", 90),
++    "sorgho_100": ("Sorgho CE 145-66, CE 196-7-2-1 (100 j)", 100),
++    "sorgho_105": ("Sorgho Faourou, Darou (105 j)", 105),
++    "sorgho_110": ("Sorgho F2-20, Nguinthe, Nganda (110 j)", 110),
+ }
+ 
+ # Stock d'eau du sol (information « date d'épuisement »).
+diff --git a/backend/alerte_recolte/views.py b/backend/alerte_recolte/views.py
+index 2861f1a..eebc86a 100644
+--- a/backend/alerte_recolte/views.py
++++ b/backend/alerte_recolte/views.py
+@@ -16,6 +16,8 @@ from .regles_mil import evaluer_recolte_mil
+ 
+ log = logging.getLogger(__name__)
+ 
++SANS_REGLE_RECOLTE = {"mais": "maïs", "sorgho": "sorgho"}
++
+ 
+ def _position(request):
+     """(lat, lon) de la requête, ou une réponse d'erreur 400."""
+@@ -64,9 +66,9 @@ class RecolteView(APIView):
+             return Response({"detail": f"Date de semis dans le futur ou cycle hors limites "
+                                        f"({CYCLE_MIN_JOURS} à {CYCLE_MAX_JOURS} jours)."},
+                             status=status.HTTP_400_BAD_REQUEST)
+-        if culture == "mais":
+-            # Aucune règle de récolte sourcée pour le maïs : on ne reprend pas celle de l'arachide.
+-            return Response({"ok": False, "erreur": "L'alerte de récolte du maïs n'est pas encore disponible."})
++        if culture in SANS_REGLE_RECOLTE:
++            # Aucune règle de récolte sourcée pour le maïs ni le sorgho : on ne reprend pas celle de l'arachide.
++            return Response({"ok": False, "erreur": f"L'alerte de récolte du {SANS_REGLE_RECOLTE[culture]} n'est pas encore disponible."})
+         pluvio = appeler("pluviometrie", *position)
+         meteo = appeler("meteo", *position)
+         if not (pluvio.get("ok") and meteo.get("ok")):
+diff --git a/backend/exploitation/adaptation.py b/backend/exploitation/adaptation.py
+index e96ed72..602a1d0 100644
+--- a/backend/exploitation/adaptation.py
++++ b/backend/exploitation/adaptation.py
+@@ -1,4 +1,4 @@
+-"""Variétés (arachide, mil, maïs) et zone d'une parcelle : la variété est-elle citée pour cette région ?
++"""Variétés (arachide, mil, maïs, sorgho) et zone d'une parcelle : la variété est-elle citée pour cette région ?
+ 
+ Deux sources, séparées dans les explications données à l'agriculteur :
+   - le catalogue officiel : zones citées pour chaque variété (« vocation culturale ») ;
+@@ -71,6 +71,11 @@ def _mais():
+     return {v["nom"]: v for v in cultures.varietes("mais")}
+ 
+ 
++@lru_cache(maxsize=1)
++def _sorgho():
++    return {v["nom"]: v for v in cultures.varietes("sorgho")}
++
++
+ @lru_cache(maxsize=1)
+ def _etude():
+     return json.loads((DOSSIER / "fenetres_par_cycle.json").read_text(encoding="utf-8"))
+@@ -104,11 +109,14 @@ def dernier_semis(cycle):
+ 
+ def rendement_t_ha(texte):
+     """Rendement du catalogue (texte) en t/ha, valeur haute annoncée ; None s'il n'est pas donné.
+-    Pour « Irrig 4 t/ha ; Hiv 2 t/ha », on prend la valeur d'hivernage (culture pluviale)."""
++    Pour « Irrig 4 t/ha ; Hiv 2 t/ha » ou « Irriguée 5 t/ha ; Pluviale 2 t/ha », on prend la valeur d'hivernage
++    (culture pluviale)."""
+     if not texte:
+         return None
+-    if "hiv" in texte.lower():
+-        texte = texte.lower().split("hiv", 1)[1]
++    for mot in ("hiv", "pluvial"):
++        if mot in texte.lower():
++            texte = texte.lower().split(mot, 1)[1]
++            break
+     nombres = [float(n.replace(",", ".")) for n in re.findall(r"\d+(?:,\d+)?", texte)]
+     return max(nombres) if nombres else None
+ 
+@@ -127,9 +135,10 @@ def classer(lat, lon, varietes):
+     for v in varietes:
+         fiche = _catalogue().get(v["nom"], {})
+         culture = v.get("culture")
+-        officiel = culture in ("mil", "mais")
+-        officielle = (_mil() if culture == "mil" else _mais()).get(v["nom"], {}) if officiel else {}
+-        # Arachide : vocation culturale du catalogue détaillé. Mil et maïs : zones citées dans le catalogue officiel.
++        officiel = culture in ("mil", "mais", "sorgho")
++        officielle = {"mil": _mil, "mais": _mais, "sorgho": _sorgho}[culture]().get(v["nom"], {}) if officiel else {}
++        # Arachide : vocation culturale du catalogue détaillé. Mil, maïs et sorgho : zones citées dans le catalogue officiel.
++        # Le sorgho cite des pluviométries annuelles (« zones entre 600 et 800 mm »), non des régions : sa zone est « non précisée ».
+         citees = regions_citees(v.get("zones") if officiel else fiche.get("vocation"))
+         if citees is None:
+             zone_statut = "non_precisee"
+@@ -155,6 +164,9 @@ def classer(lat, lon, varietes):
+                                                     "rendement_potentiel_grains", "poids_1000_grains")}
+         elif culture == "mais":  # floraison non renseignée dans le catalogue ; hauteur de la plante
+             extra = {k: officielle.get(k) for k in ("floraison_50", "rendement_potentiel_grains", "hauteur_cm")}
++        elif culture == "sorgho":  # jour des 50 % de panicules et photosensibilité du catalogue ; hauteur de la plante
++            extra = {k: officielle.get(k) for k in ("floraison_50", "photosensibilite", "rendement_potentiel_grains",
++                                                    "hauteur_cm", "poids_1000_grains")}
+         resultat.append({**v, "zone_statut": zone_statut, "raisons": raisons, "dernier_semis": dernier,
+                          "rendement_t_ha": rendement_t_ha(officielle.get("rendement_potentiel_grains") if officiel
+                                                          else fiche.get("rendement_graines")),
+diff --git a/backend/exploitation/fenetres_par_cycle.json b/backend/exploitation/fenetres_par_cycle.json
+index 8d65205..394b1ee 100644
+--- a/backend/exploitation/fenetres_par_cycle.json
++++ b/backend/exploitation/fenetres_par_cycle.json
+@@ -209,6 +209,40 @@
+     ]
+    ]
+   },
++  "105": {
++   "ideale": [
++    [
++     "06-07",
++     "06-08"
++    ],
++    [
++     "06-11",
++     "06-11"
++    ],
++    [
++     "06-20",
++     "06-20"
++    ]
++   ],
++   "tolerable": [
++    [
++     "06-01",
++     "06-06"
++    ],
++    [
++     "06-09",
++     "06-10"
++    ],
++    [
++     "06-12",
++     "06-19"
++    ],
++    [
++     "06-21",
++     "07-01"
++    ]
++   ]
++  },
+   "110": {
+    "ideale": [
+     [
+diff --git a/backend/exploitation/migrations/0006_variete_sorgho.py b/backend/exploitation/migrations/0006_variete_sorgho.py
+new file mode 100644
+index 0000000..c55d0ce
+--- /dev/null
++++ b/backend/exploitation/migrations/0006_variete_sorgho.py
+@@ -0,0 +1,28 @@
++import json
++from pathlib import Path
++
++from django.db import migrations
++
++# Catalogue officiel des variétés de sorgho du Sénégal (même principe que la migration 0005 pour le maïs)
++FICHIER = Path(__file__).resolve().parents[2] / "pauses_seches" / "varietes_sorgho.json"
++
++
++def charger_varietes(apps, schema_editor):
++    Culture = apps.get_model("exploitation", "Culture")
++    Variete = apps.get_model("exploitation", "Variete")
++    sorgho, _ = Culture.objects.get_or_create(code="sorgho", defaults={"nom": "Sorgho"})
++    for v in json.loads(FICHIER.read_text(encoding="utf-8"))["varietes"]:
++        Variete.objects.update_or_create(
++            culture=sorgho, nom=v["nom"],
++            defaults={"cycle_min": v["cycle_min"], "cycle_max": v["cycle_max"],
++                      "resistance_secheresse": "inconnue", "zones": v.get("zones") or ""},
++        )
++
++
++def ne_rien_faire(apps, schema_editor):
++    pass  # on garde les variétés : des campagnes peuvent s'y rattacher
++
++
++class Migration(migrations.Migration):
++    dependencies = [("exploitation", "0005_variete_mais")]
++    operations = [migrations.RunPython(charger_varietes, ne_rien_faire)]
+diff --git a/backend/exploitation/views.py b/backend/exploitation/views.py
+index 7b8c04d..a051b73 100644
+--- a/backend/exploitation/views.py
++++ b/backend/exploitation/views.py
+@@ -5,7 +5,7 @@
+   GET/POST          /api/exploitation/campagnes/?parcelle=<id>&statut=en_cours
+   GET/PATCH/DELETE  /api/exploitation/campagnes/<id>/       POST .../campagnes/<id>/terminer/
+   GET               /api/exploitation/varietes/?culture=arachide
+-  GET               /api/exploitation/varietes/adaptees/?parcelle=<id>&culture=arachide|mil|mais   (variétés classées pour la zone)
++  GET               /api/exploitation/varietes/adaptees/?parcelle=<id>&culture=arachide|mil|mais|sorgho   (variétés classées pour la zone)
+ Chaque utilisateur ne voit et ne modifie que ses propres parcelles et campagnes.
+ """
+ import logging
+@@ -43,7 +43,7 @@ class VarieteViewSet(viewsets.ReadOnlyModelViewSet):
+         if parcelle is None:
+             return Response({"detail": "Parcelle introuvable."}, status=status.HTTP_404_NOT_FOUND)
+         culture = request.query_params.get("culture", "arachide")
+-        if culture not in ("arachide", "mil", "mais"):
++        if culture not in ("arachide", "mil", "mais", "sorgho"):
+             return Response({"detail": "Culture non prise en charge."}, status=status.HTTP_400_BAD_REQUEST)
+         varietes = VarieteSerializer(Variete.objects.select_related("culture").filter(culture__code=culture), many=True)
+         return Response(adaptation.classer(parcelle.latitude, parcelle.longitude, varietes.data))
+diff --git a/backend/generer_fenetres_cycles.py b/backend/generer_fenetres_cycles.py
+index 2bc7aaf..951affe 100644
+--- a/backend/generer_fenetres_cycles.py
++++ b/backend/generer_fenetres_cycles.py
+@@ -3,7 +3,7 @@
+ À lancer depuis le dossier backend :  python generer_fenetres_cycles.py
+ Mêmes règles et mêmes pluies que generer_fenetres.py (faux départ ANACIM, fin de saison), appliquées aux
+ cycles de toutes les variétés du catalogue et non plus aux quatre cycles de l'étude de départ.
+-Lit : pluies_kaolack_chirps.csv, pauses_seches/varietes_arachide.json, varietes_mil.json et varietes_mais.json. Écrit : exploitation/fenetres_par_cycle.json
++Lit : pluies_kaolack_chirps.csv, pauses_seches/varietes_arachide.json, varietes_mil.json, varietes_mais.json et varietes_sorgho.json. Écrit : exploitation/fenetres_par_cycle.json
+ """
+ import json
+ 
+@@ -17,6 +17,7 @@ if __name__ == "__main__":
+     catalogue = json.load(open("pauses_seches/varietes_arachide.json", encoding="utf-8"))["varietes"]
+     catalogue += json.load(open("pauses_seches/varietes_mil.json", encoding="utf-8"))["varietes"]  # la règle de semis est la même
+     catalogue += json.load(open("pauses_seches/varietes_mais.json", encoding="utf-8"))["varietes"]  # idem pour le maïs
++    catalogue += json.load(open("pauses_seches/varietes_sorgho.json", encoding="utf-8"))["varietes"]  # idem pour le sorgho
+     annees = range(ANNEES_ETUDE[0], ANNEES_ETUDE[1] + 1)
+     par_cycle = {}
+     for cycle in sorted({v["cycle_max"] for v in catalogue}):
+diff --git a/backend/pauses_seches/cultures.py b/backend/pauses_seches/cultures.py
+index 22dead1..71e2237 100644
+--- a/backend/pauses_seches/cultures.py
++++ b/backend/pauses_seches/cultures.py
+@@ -30,6 +30,15 @@ CULTURES = {
+     # Racines de 0,30 à 1,00 m et p = 0,50 : fiche FAO « maïs » (le p de 0,80 donné pour le dernier
+     # stade n'est pas repris : le modèle utilise un seul p).
+     "mais": Parametres("mais", (20, 35, 40, 30), 0.30, 1.20, 0.60, 0.30, 1.00, 0.50),
++    # Sorgho (grain) : valeurs de référence FAO-56, non calibrées au Sahel (aucun Kc du sorgho mesuré au Sénégal).
++    # Stades : tableau 11, ligne « USA, Pakistan, Méditerranée » (semis mai-juin), faute de ligne Afrique de
++    # l'Ouest. La FAO imprime 130 jours pour une somme de 125. Une seconde ligne, « région aride » (semis
++    # mars-avril), donne 20/35/45/30 : elle n'est pas retenue, le semis sénégalais se fait en juin-juillet.
++    # Kc initial 0,30 : tableau 12, d'après une recopie (irrigationcalculators.com), la colonne n'étant pas
++    # lisible sur fao.org ; à confirmer dans le PDF. Kc mi-saison 1,05 : milieu de l'intervalle 1,00 à 1,10
++    # du tableau 12. Kc de fin 0,55 : tableau 12. p = 0,55 : tableau 22.
++    # Racines : haut de l'intervalle FAO (1 à 2 m), culture pluviale, comme le mil.
++    "sorgho": Parametres("sorgho", (20, 35, 40, 30), 0.30, 1.05, 0.55, 0.20, 2.00, 0.55),
+ }
+ ARACHIDE = CULTURES["arachide"]
+ PERIODE_SENSIBLE_ARACHIDE = (30, 70)  # jours après semis (Cirad)
+@@ -62,4 +71,14 @@ def periode_sensible(code, variete):
+                 fins = pauses.fins_stades(v["cycle_max"], CULTURES["mais"])
+                 return (fins[1] + 1, fins[2])
+         raise ValueError(f"Variété de maïs inconnue : « {variete} ».")
++    if code == "sorgho":
++        # Le catalogue donne le jour des 50 % de panicules, mais la période sensible retenue est la
++        # mi-saison FAO, comme pour le maïs : la floraison s'y trouve, et aucune source locale ne donne
++        # la largeur d'une fenêtre autour du jour des 50 % de panicules.
++        from . import pauses  # import tardif : pauses importe déjà ce module
++        for v in varietes("sorgho"):
++            if v["nom"] == variete:
++                fins = pauses.fins_stades(v["cycle_max"], CULTURES["sorgho"])
++                return (fins[1] + 1, fins[2])
++        raise ValueError(f"Variété de sorgho inconnue : « {variete} ».")
+     raise ValueError(f"Culture non prise en charge : {code}")
+diff --git a/backend/pauses_seches/test_sorgho.py b/backend/pauses_seches/test_sorgho.py
+new file mode 100644
+index 0000000..cbd6764
+--- /dev/null
++++ b/backend/pauses_seches/test_sorgho.py
+@@ -0,0 +1,180 @@
++"""Tests du sorgho : paramètres, période sensible, chargement des variétés, classement par zone, API."""
++from datetime import date, timedelta
++
++from django.test import SimpleTestCase, TestCase
++
++from . import cultures, pauses
++
++SORGHO = cultures.CULTURES["sorgho"]
++
++
++class ParametresSorgho(SimpleTestCase):
++    def test_stades_a_l_echelle_du_cycle(self):
++        self.assertEqual(pauses.fins_stades(90, SORGHO), [14, 40, 68, 90])
++        self.assertEqual(pauses.fins_stades(105, SORGHO), [17, 46, 80, 105])
++
++    def test_kc(self):
++        self.assertAlmostEqual(pauses.kc_du_jour(5, 90, SORGHO), 0.30)
++        self.assertAlmostEqual(pauses.kc_du_jour(50, 90, SORGHO), 1.05)
++        self.assertAlmostEqual(pauses.kc_du_jour(90, 90, SORGHO), 0.55)
++
++    def test_racines(self):
++        self.assertAlmostEqual(pauses.profondeur_racines(0, 90, SORGHO), 0.20)
++        self.assertAlmostEqual(pauses.profondeur_racines(80, 90, SORGHO), 2.00)
++
++    def test_fraction_d_epuisement(self):
++        self.assertAlmostEqual(SORGHO.p, 0.55)
++
++    def test_periode_sensible_est_la_mi_saison(self):
++        attendu = {"CE 151-262": (41, 68), "CE 180-33": (41, 68), "CE 145-66": (45, 76), "CE 196-7-2-1": (45, 76),
++                   "Faourou": (47, 80), "Darou": (47, 80), "F2-20": (49, 84), "Nguinthe": (49, 84),
++                   "Nganda": (49, 84)}
++        for nom, periode in attendu.items():
++            self.assertEqual(cultures.periode_sensible("sorgho", nom), periode, nom)
++
++    def test_jour_des_50_pour_cent_de_panicules_et_mi_saison(self):
++        """La mi-saison FAO (proportionnelle au cycle) contient le jour des 50 % de panicules du catalogue,
++        sauf pour deux variétés dont la floraison est tardive par rapport au cycle : limite connue du choix
++        « période sensible = mi-saison »."""
++        hors = {}
++        for v in cultures.varietes("sorgho"):
++            debut, fin = cultures.periode_sensible("sorgho", v["nom"])
++            jour = int(v["floraison_50"])
++            if not debut <= jour <= fin:
++                hors[v["nom"]] = (jour, (debut, fin))
++        self.assertEqual(hors, {"CE 180-33": (70, (41, 68)), "F2-20": (85, (49, 84))})
++
++    def test_variete_inconnue(self):
++        with self.assertRaises(ValueError):
++            cultures.periode_sensible("sorgho", "inconnue")
++
++    def test_catalogue_json(self):
++        v = {x["nom"]: x for x in cultures.varietes("sorgho")}
++        self.assertEqual(len(v), 9)
++        self.assertEqual((v["Faourou"]["cycle_min"], v["Faourou"]["cycle_max"]), (105, 105))
++        self.assertEqual((v["CE 151-262"]["cycle_max"], v["F2-20"]["cycle_max"]), (90, 110))
++        self.assertEqual(v["CE 180-33"]["hauteur_cm"], 200)  # intervalle 180 – 200 cm : valeur haute
++        self.assertTrue(all(x["resistance_secheresse"] is None for x in v.values()))  # absente du catalogue
++
++
++class BilanSorgho(SimpleTestCase):
++    def test_bilan_et_alerte_avec_les_parametres_du_sorgho(self):
++        semis = date(2026, 7, 1)
++        debut = date(2026, 5, 1)
++        fin = semis + timedelta(days=90)
++        dates = [debut + timedelta(days=i) for i in range((fin - debut).days + 1)]
++        jours = pauses.bilan({d: 0.0 for d in dates}, {d: 5.0 for d in dates}, semis, 90, 100, 68, SORGHO)
++        a = pauses.evaluer_alerte(jours, semis + timedelta(days=50), semis, 90, SORGHO,
++                                  cultures.periode_sensible("sorgho", "CE 151-262"))
++        self.assertEqual(a["etat"], "alerte")
++        self.assertTrue(a["periode_sensible"])
++
++
++class ChargementSorgho(TestCase):
++    def test_migration_charge_les_9_varietes_sans_toucher_aux_autres_cultures(self):
++        from exploitation.models import Variete
++        self.assertEqual(Variete.objects.filter(culture__code="sorgho").count(), 9)
++        self.assertEqual(Variete.objects.get(nom="Faourou").cycle_max, 105)
++        self.assertEqual(Variete.objects.get(nom="CE 151-262").cycle_min, 90)
++        self.assertEqual(Variete.objects.filter(culture__code="mais").count(), 8)
++        self.assertEqual(Variete.objects.filter(culture__code="mil").count(), 7)
++        self.assertEqual(Variete.objects.filter(culture__code="arachide").count(), 19)
++
++
++class SorghoDeBoutEnBout(TestCase):
++    """Campagne de sorgho créée par l'API, puis routes /api/pauses/ et /api/recolte/ (météo simulée)."""
++
++    def setUp(self):
++        from django.contrib.auth import get_user_model
++        from rest_framework.test import APIClient
++        from exploitation.models import Parcelle, Variete
++        u = get_user_model().objects.create_user(email="so@test.sn", password="x" * 12, prenom="S", nom="O",
++                                                 telephone="+221770000004")
++        self.client = APIClient()
++        self.client.force_authenticate(u)
++        self.parcelle = Parcelle.objects.create(utilisateur=u, nom="P", latitude=14.15, longitude=-16.07)
++        self.faourou = Variete.objects.get(nom="Faourou")
++        self.semis = date.today() - timedelta(days=60)
++        if self.semis < date(self.semis.year, 5, 1):
++            self.skipTest("hors saison : le semis simulé tomberait avant le 1er mai")
++
++    def creer(self):
++        r = self.client.post("/api/exploitation/campagnes/", {
++            "parcelle": self.parcelle.id, "variete": self.faourou.id, "date_semis": self.semis.isoformat()})
++        self.assertEqual(r.status_code, 201, r.data)
++        self.assertEqual(r.data["culture"], "sorgho")
++        self.assertEqual(r.data["cycle_jours"], 105)
++        return r.data["id"]
++
++    def test_pauses_utilise_les_parametres_du_sorgho(self):
++        from unittest.mock import patch
++        from pauses_seches import suivi
++        idc = self.creer()
++        debut = date(self.semis.year, 5, 1)
++        fin = date.today() + timedelta(days=pauses.HORIZON_JOURS)
++        n = (fin - debut).days + 1
++        meteo = ({debut + timedelta(days=i): 0.0 for i in range(n)}, {debut + timedelta(days=i): 5.0 for i in range(n)})
++        sol = {"ok": True, "reserve_utile": 100, "reserve_source": "test"}
++        with patch.object(suivi, "meteo_saison", return_value=meteo), \
++             patch.object(suivi.zone, "appeler", return_value=sol), \
++             patch.object(suivi, "curve_number", return_value=(68, "test")):
++            r = self.client.get(f"/api/pauses/?campagne={idc}")
++        self.assertEqual(r.status_code, 200)
++        self.assertTrue(r.data["ok"], r.data)
++        self.assertEqual(r.data["culture"], "sorgho")
++        self.assertEqual(r.data["periode_sensible"], [47, 80])
++        self.assertLessEqual(r.data["situation"]["racines_m"], 2.0)
++
++    def test_recolte_du_sorgho_pas_encore_disponible(self):
++        idc = self.creer()
++        r = self.client.get(f"/api/recolte/?campagne={idc}")
++        self.assertEqual(r.status_code, 200, r.data)
++        self.assertFalse(r.data["ok"])
++        self.assertIn("sorgho", r.data["erreur"])
++        self.assertNotIn("gousse", str(r.data).lower())  # aucune règle de l'arachide reprise
++
++
++class AdaptationSorgho(TestCase):
++    """Classement des variétés de sorgho pour une parcelle (route varietes/adaptees/?culture=sorgho)."""
++
++    def setUp(self):
++        from django.contrib.auth import get_user_model
++        from rest_framework.test import APIClient
++        from exploitation.models import Parcelle
++        u = get_user_model().objects.create_user(email="sb@test.sn", password="x" * 12, prenom="A", nom="B",
++                                                 telephone="+221770000005")
++        self.client = APIClient()
++        self.client.force_authenticate(u)
++        self.parcelle = Parcelle.objects.create(utilisateur=u, nom="P", latitude=14.15, longitude=-16.07)
++
++    def lire(self, culture):
++        r = self.client.get(f"/api/exploitation/varietes/adaptees/?parcelle={self.parcelle.id}&culture={culture}")
++        self.assertEqual(r.status_code, 200, r.data)
++        return {v["nom"]: v for v in r.data["varietes"]}
++
++    def test_neuf_varietes_avec_fenetre_de_semis(self):
++        sorgho = self.lire("sorgho")
++        self.assertEqual(len(sorgho), 9)
++        self.assertTrue(all(v["culture"] == "sorgho" for v in sorgho.values()))
++        self.assertTrue(all(v["dernier_semis"] for v in sorgho.values()))  # cycles 90, 100, 105 et 110 j couverts
++        self.assertEqual(sorgho["Faourou"]["floraison_50"], "70")
++        self.assertEqual(sorgho["Faourou"]["photosensibilite"], "Absente")
++        self.assertEqual(sorgho["Faourou"]["hauteur_cm"], 175)
++
++    def test_rendement_pris_en_culture_pluviale(self):
++        sorgho = self.lire("sorgho")
++        self.assertEqual(sorgho["CE 151-262"]["rendement_t_ha"], 4.3)  # « Irriguée 5 – 6,5 ; Pluviale 2 – 4,3 »
++        self.assertEqual(sorgho["F2-20"]["rendement_t_ha"], 5.3)       # 3 – 5,3 t/ha
++        self.assertEqual(sorgho["Nguinthe"]["rendement_t_ha"], 3.0)    # 2 – 3 t/ha
++
++    def test_zones_en_millimetres_de_pluie_donc_non_precisees(self):
++        sorgho = self.lire("sorgho")
++        self.assertTrue(all(v["zone_statut"] == "non_precisee" for v in sorgho.values()))
++        self.assertIn("600 et 800 mm", sorgho["Faourou"]["zones"])
++
++    def test_autres_cultures_inchangees(self):
++        self.assertEqual(len(self.lire("arachide")), 19)
++        self.assertEqual(len(self.lire("mil")), 7)
++        self.assertEqual(len(self.lire("mais")), 8)
++        r = self.client.get(f"/api/exploitation/varietes/adaptees/?parcelle={self.parcelle.id}&culture=riz")
++        self.assertEqual(r.status_code, 400)
+diff --git a/backend/pauses_seches/varietes_sorgho.json b/backend/pauses_seches/varietes_sorgho.json
+new file mode 100644
+index 0000000..b9b2011
+--- /dev/null
++++ b/backend/pauses_seches/varietes_sorgho.json
+@@ -0,0 +1,114 @@
++{
++  "source": "Catalogue officiel des espèces et des variétés cultivées au Sénégal (fiches sorgho)",
++  "regle": "Cycle retenu : cycle_maturite du catalogue (une seule valeur par variété). floraison_50 = cycle_50_panicule (jours après semis). hauteur_cm : valeur haute de l'intervalle. null = non renseigné dans le catalogue officiel (resistance_secheresse est vide pour les 9 variétés). Les zones du sorgho sont des pluviométries annuelles (mm), non des régions.",
++  "varietes": [
++    {
++      "nom": "CE 145-66",
++      "cycle_min": 100,
++      "cycle_max": 100,
++      "floraison_50": "75",
++      "photosensibilite": "Faible",
++      "hauteur_cm": 190,
++      "resistance_secheresse": null,
++      "zones": "Culture pluviale (zones entre 500 et 700 mm de pluie)",
++      "rendement_potentiel_grains": "2,9 – 5,4 t/ha",
++      "poids_1000_grains": "20 – 25 gr"
++    },
++    {
++      "nom": "CE 151-262",
++      "cycle_min": 90,
++      "cycle_max": 90,
++      "floraison_50": "65",
++      "photosensibilite": "Très faible",
++      "hauteur_cm": 140,
++      "resistance_secheresse": null,
++      "zones": "Cultures irriguée d'hivernage ; pluviale (zones entre 400 et 600 mm de pluie)",
++      "rendement_potentiel_grains": "Irriguée 5 – 6,5 t/ha ; Pluviale 2 – 4,3 t/ha",
++      "poids_1000_grains": "25 – 30 gr"
++    },
++    {
++      "nom": "CE 180-33",
++      "cycle_min": 90,
++      "cycle_max": 90,
++      "floraison_50": "70",
++      "photosensibilite": "Faible",
++      "hauteur_cm": 200,
++      "resistance_secheresse": null,
++      "zones": "Culture pluviale (zones entre 400 et 700 mm de pluie)",
++      "rendement_potentiel_grains": "2,8 – 5 t/ha",
++      "poids_1000_grains": "23 – 27 gr"
++    },
++    {
++      "nom": "CE 196-7-2-1",
++      "cycle_min": 100,
++      "cycle_max": 100,
++      "floraison_50": "70",
++      "photosensibilite": "Faible",
++      "hauteur_cm": 190,
++      "resistance_secheresse": null,
++      "zones": "Culture pluviale (zones entre 400 et 600 mm de pluie)",
++      "rendement_potentiel_grains": "2,8 – 5 t/ha",
++      "poids_1000_grains": "20 – 25 gr"
++    },
++    {
++      "nom": "F2-20",
++      "cycle_min": 110,
++      "cycle_max": 110,
++      "floraison_50": "85",
++      "photosensibilite": "Faible",
++      "hauteur_cm": 210,
++      "resistance_secheresse": null,
++      "zones": "Culture pluviale (zones entre 600 et 900 mm de pluie)",
++      "rendement_potentiel_grains": "3 – 5,3 t/ha",
++      "poids_1000_grains": "22 – 28 gr"
++    },
++    {
++      "nom": "Nguinthe",
++      "cycle_min": 110,
++      "cycle_max": 110,
++      "floraison_50": "80",
++      "photosensibilite": "Absente",
++      "hauteur_cm": 165,
++      "resistance_secheresse": null,
++      "zones": "Culture pluviale (zones entre 600 et 800 mm de pluie ; sol deck)",
++      "rendement_potentiel_grains": "2 – 3 t/ha",
++      "poids_1000_grains": "23 gr"
++    },
++    {
++      "nom": "Faourou",
++      "cycle_min": 105,
++      "cycle_max": 105,
++      "floraison_50": "70",
++      "photosensibilite": "Absente",
++      "hauteur_cm": 175,
++      "resistance_secheresse": null,
++      "zones": "Culture pluviale (zones entre 600 et 800 mm de pluie ; sol deck)",
++      "rendement_potentiel_grains": "2,5 – 3 t/ha",
++      "poids_1000_grains": "22 gr"
++    },
++    {
++      "nom": "Nganda",
++      "cycle_min": 110,
++      "cycle_max": 110,
++      "floraison_50": "80",
++      "photosensibilite": "Absente",
++      "hauteur_cm": 170,
++      "resistance_secheresse": null,
++      "zones": "Culture pluviale (zones entre 600 et 800 mm de pluie ; sol deck)",
++      "rendement_potentiel_grains": "2 – 3 t/ha",
++      "poids_1000_grains": "20 gr"
++    },
++    {
++      "nom": "Darou",
++      "cycle_min": 105,
++      "cycle_max": 105,
++      "floraison_50": "80",
++      "photosensibilite": "Absente",
++      "hauteur_cm": 170,
++      "resistance_secheresse": null,
++      "zones": "Culture pluviale (zones entre 600 et 800 mm de pluie ; sol deck)",
++      "rendement_potentiel_grains": "2,5 – 3 t/ha",
++      "poids_1000_grains": "26 gr"
++    }
++  ]
++}
+diff --git a/client/src/components/Campagne.jsx b/client/src/components/Campagne.jsx
+index 2227fd0..0c0e6cb 100644
+--- a/client/src/components/Campagne.jsx
++++ b/client/src/components/Campagne.jsx
+@@ -81,6 +81,7 @@ export function Formulaire({ campagne, onFini }) {
+             <option value="arachide">Arachide</option>
+             <option value="mil">Mil</option>
+             <option value="mais">Maïs</option>
++            <option value="sorgho">Sorgho</option>
+           </select>
+         </div>
+         <div className="flex flex-col gap-1">
+diff --git a/client/src/components/ChoixVariete.jsx b/client/src/components/ChoixVariete.jsx
+index 54a4adf..e59bd2f 100644
+--- a/client/src/components/ChoixVariete.jsx
++++ b/client/src/components/ChoixVariete.jsx
+@@ -21,12 +21,21 @@ function Fiche({ v }) {
+   const r = v.resistances || {}
+   const mil = v.culture === 'mil'
+   const mais = v.culture === 'mais'
++  const sorgho = v.culture === 'sorgho'
+   return (
+     <dl className="flex flex-col gap-1.5 pt-2">
+       <Ligne label="Groupe" valeur={v.groupe} />
+       <Ligne label="Cycle" valeur={`${v.cycle_min === v.cycle_max ? v.cycle_max : `${v.cycle_min} à ${v.cycle_max}`} jours`} />
+       <Ligne label="Résistance à la sécheresse" valeur={reponse(r.resistance_secheresse)} />
+-      {mais ? (
++      {sorgho ? (
++        <>
++          <Ligne label="Panicules à 50 %" valeur={v.floraison_50 ? `${v.floraison_50} jours après semis` : ''} />
++          <Ligne label="Photosensibilité" valeur={v.photosensibilite} />
++          <Ligne label="Hauteur de la plante" valeur={v.hauteur_cm ? `${v.hauteur_cm} cm` : ''} />
++          <Ligne label="Rendement potentiel" valeur={v.rendement_potentiel_grains} />
++          <Ligne label="Poids de 1000 grains" valeur={v.poids_1000_grains} />
++        </>
++      ) : mais ? (
+         <>
+           <Ligne label="Hauteur de la plante" valeur={v.hauteur_cm ? `${v.hauteur_cm} cm` : ''} />
+           <Ligne label="Rendement potentiel" valeur={v.rendement_potentiel_grains} />
+@@ -91,7 +100,7 @@ function Variete({ v, choisie, onChoisir }) {
+   )
+ }
+ 
+-// Variétés d'une culture (arachide, mil ou maïs), classées pour la zone de la parcelle.
++// Variétés d'une culture (arachide, mil, maïs ou sorgho), classées pour la zone de la parcelle.
+ function ChoixCulture({ culture }) {
+   const { parcelle, varieteChoisie } = useExploitation()
+   const { valeur, erreur, chargement, recharger } = useVarietesAdaptees(parcelle, culture)
+@@ -175,7 +184,7 @@ export default function ChoixVariete() {
+   const [culture, setCulture] = useState('arachide')
+   return (
+     <>
+-      <div role="tablist" aria-label="Culture" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface-container lg:w-96">
++      <div role="tablist" aria-label="Culture" className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-surface-container lg:w-[30rem]">
+         {CULTURES.map(([id, label]) => (
+           <button
+             key={id}
+diff --git a/client/src/components/SectionHivernage.jsx b/client/src/components/SectionHivernage.jsx
+index bb8f6a7..48ceaac 100644
+--- a/client/src/components/SectionHivernage.jsx
++++ b/client/src/components/SectionHivernage.jsx
+@@ -13,7 +13,7 @@ const DANGER = 'bg-danger-container text-on-danger-container'
+ const NEUTRE = 'bg-surface-container text-on-surface-variant'
+ 
+ // Période où le manque d'eau coûte le plus cher : de 30 à 70 jours après le semis (Cirad).
+-// Django l'envoie dans `periode_sensible` (arachide : 30 à 70 jours ; mil : la floraison de la variété ; maïs : la mi-saison).
++// Django l'envoie dans `periode_sensible` (arachide : 30 à 70 jours ; mil : la floraison de la variété ; maïs et sorgho : la mi-saison).
+ const PERIODE_SENSIBLE_ARACHIDE = [30, 70]
+ 
+ // Le champ `etat` et le message viennent de Django (pauses_seches/pauses.py : evaluer_alerte).
+diff --git a/client/src/components/SectionSemis.jsx b/client/src/components/SectionSemis.jsx
+index a7623b4..b4066aa 100644
+--- a/client/src/components/SectionSemis.jsx
++++ b/client/src/components/SectionSemis.jsx
+@@ -97,7 +97,8 @@ export default function SectionSemis({ position, maPosition, onPhase }) {
+   const arachide = useVarietesAdaptees(parcelle, 'arachide').valeur?.varietes
+   const mil = useVarietesAdaptees(parcelle, 'mil').valeur?.varietes
+   const mais = useVarietesAdaptees(parcelle, 'mais').valeur?.varietes
+-  const variete = [...(arachide || []), ...(mil || []), ...(mais || [])].find((v) => v.id === idVariete)
++  const sorgho = useVarietesAdaptees(parcelle, 'sorgho').valeur?.varietes
++  const variete = [...(arachide || []), ...(mil || []), ...(mais || []), ...(sorgho || [])].find((v) => v.id === idVariete)
+ 
+   if (chargement !== 'ok') return <Carte titre="Semis"><p className="text-sm text-on-surface-variant">Chargement de vos parcelles…</p></Carte>
+   if (!parcelle) return <Parcelle position={maPosition} />
+diff --git a/client/src/lib/cultures.js b/client/src/lib/cultures.js
+index 44993f8..841a41a 100644
+--- a/client/src/lib/cultures.js
++++ b/client/src/lib/cultures.js
+@@ -1,10 +1,10 @@
+-// Cultures suivies par l'application (codes envoyés par Django : arachide, mil, mais).
+-export const CULTURES = [['arachide', 'Arachide'], ['mil', 'Mil'], ['mais', 'Maïs']]
++// Cultures suivies par l'application (codes envoyés par Django : arachide, mil, mais, sorgho).
++export const CULTURES = [['arachide', 'Arachide'], ['mil', 'Mil'], ['mais', 'Maïs'], ['sorgho', 'Sorgho']]
+ 
+-const NOMS = { arachide: 'Arachide', mil: 'Mil', mais: 'Maïs' }
+-const DE = { arachide: 'd’arachide', mil: 'de mil', mais: 'de maïs' }
++const NOMS = { arachide: 'Arachide', mil: 'Mil', mais: 'Maïs', sorgho: 'Sorgho' }
++const DE = { arachide: 'd’arachide', mil: 'de mil', mais: 'de maïs', sorgho: 'de sorgho' }
+ 
+-// « Arachide », « Mil » ou « Maïs » (arachide par défaut, comme Django)
++// « Arachide », « Mil », « Maïs » ou « Sorgho » (arachide par défaut, comme Django)
+ export const nomCulture = (c) => NOMS[c] || NOMS.arachide
+-// « d’arachide », « de mil » ou « de maïs »
++// « d’arachide », « de mil », « de maïs » ou « de sorgho »
+ export const deCulture = (c) => DE[c] || DE.arachide
