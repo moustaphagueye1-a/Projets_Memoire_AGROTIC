@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Carte } from './Cartes.jsx'
 import { ZONES, jourMoisTexte, useVarietesAdaptees } from '../lib/adaptation.js'
 import { choisirVariete, libelleVariete, useExploitation } from '../lib/exploitation.js'
+import { CULTURES, nomCulture } from '../lib/cultures.js'
 
 const non = 'non renseignée'
 const reponse = (texte) => (texte ? texte.charAt(0).toUpperCase() + texte.slice(1) : non)
@@ -19,12 +20,18 @@ function Ligne({ label, valeur }) {
 function Fiche({ v }) {
   const r = v.resistances || {}
   const mil = v.culture === 'mil'
+  const mais = v.culture === 'mais'
   return (
     <dl className="flex flex-col gap-1.5 pt-2">
       <Ligne label="Groupe" valeur={v.groupe} />
       <Ligne label="Cycle" valeur={`${v.cycle_min === v.cycle_max ? v.cycle_max : `${v.cycle_min} à ${v.cycle_max}`} jours`} />
       <Ligne label="Résistance à la sécheresse" valeur={reponse(r.resistance_secheresse)} />
-      {mil ? (
+      {mais ? (
+        <>
+          <Ligne label="Hauteur de la plante" valeur={v.hauteur_cm ? `${v.hauteur_cm} cm` : ''} />
+          <Ligne label="Rendement potentiel" valeur={v.rendement_potentiel_grains} />
+        </>
+      ) : mil ? (
         <>
           <Ligne label="Floraison à 50 %" valeur={v.floraison_50 ? `${v.floraison_50} jours après semis` : ''} />
           <Ligne label="Photosensibilité" valeur={v.photosensibilite} />
@@ -84,7 +91,7 @@ function Variete({ v, choisie, onChoisir }) {
   )
 }
 
-// Variétés d'une culture (arachide ou mil), classées pour la zone de la parcelle.
+// Variétés d'une culture (arachide, mil ou maïs), classées pour la zone de la parcelle.
 function ChoixCulture({ culture }) {
   const { parcelle, varieteChoisie } = useExploitation()
   const { valeur, erreur, chargement, recharger } = useVarietesAdaptees(parcelle, culture)
@@ -168,8 +175,8 @@ export default function ChoixVariete() {
   const [culture, setCulture] = useState('arachide')
   return (
     <>
-      <div role="tablist" aria-label="Culture" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-container lg:w-64">
-        {[['arachide', 'Arachide'], ['mil', 'Mil']].map(([id, label]) => (
+      <div role="tablist" aria-label="Culture" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface-container lg:w-96">
+        {CULTURES.map(([id, label]) => (
           <button
             key={id}
             role="tab"
@@ -190,7 +197,7 @@ export default function ChoixVariete() {
 export function MaVariete({ v, onChanger }) {
   const n = ZONES[v.zone_statut] || ZONES.inconnue
   return (
-    <Carte titre={`Ma variété · ${v.culture === 'mil' ? 'mil' : 'arachide'}`} droite={onChanger && <button onClick={onChanger} className="font-semibold text-primary underline">Changer</button>}>
+    <Carte titre={`Ma variété · ${nomCulture(v.culture).toLowerCase()}`} droite={onChanger && <button onClick={onChanger} className="font-semibold text-primary underline">Changer</button>}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-[15px] font-semibold">{v.nom} <span className="font-normal text-on-surface-variant">({v.cycle_max} j)</span></p>
         <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${n.classe}`}>{n.texte}</span>

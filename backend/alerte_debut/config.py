@@ -37,6 +37,10 @@ VARIETES = {
     "mil_85": ("Mil IBV 8004, ISMI 9507, Gawane (85 j)", 85),
     "mil_90": ("Mil IBV 8001 (90 j)", 90),
     "mil_95": ("Mil Souna 3, IBMV 8402, Thialack 2 (95 j)", 95),
+    # Maïs : cycle haut du catalogue officiel
+    "mais_80": ("Maïs Xéewel Gi, Noor 96, Doo Mer, Sooror, Gaaw Na (80 j)", 80),
+    "mais_95": ("Maïs Jaboot (95 j)", 95),
+    "mais_100": ("Maïs Goor Yomboul, Yaayi Séex (100 j)", 100),
 }
 
 # Stock d'eau du sol (information « date d'épuisement »).

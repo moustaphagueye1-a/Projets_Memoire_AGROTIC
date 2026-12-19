@@ -96,7 +96,8 @@ export default function SectionSemis({ position, maPosition, onPhase }) {
   const idVariete = campagne?.varieteId ?? varieteChoisie
   const arachide = useVarietesAdaptees(parcelle, 'arachide').valeur?.varietes
   const mil = useVarietesAdaptees(parcelle, 'mil').valeur?.varietes
-  const variete = [...(arachide || []), ...(mil || [])].find((v) => v.id === idVariete)
+  const mais = useVarietesAdaptees(parcelle, 'mais').valeur?.varietes
+  const variete = [...(arachide || []), ...(mil || []), ...(mais || [])].find((v) => v.id === idVariete)
 
   if (chargement !== 'ok') return <Carte titre="Semis"><p className="text-sm text-on-surface-variant">Chargement de vos parcelles…</p></Carte>
   if (!parcelle) return <Parcelle position={maPosition} />

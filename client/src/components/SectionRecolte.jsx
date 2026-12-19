@@ -4,6 +4,7 @@ import { Appel } from './Widgets.jsx'
 import { Carte, Icone, fr, jourMois } from './Cartes.jsx'
 import { useBesoins } from '../lib/appels.js'
 import { aujourdhuiIso, paramsCampagne, terminerCampagne, useExploitation, useRecolte } from '../lib/exploitation.js'
+import { nomCulture } from '../lib/cultures.js'
 
 const jourLong = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
 const jourCourt = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })
@@ -154,7 +155,7 @@ export default function SectionRecolte({ position, maPosition, onPhase }) {
       {!campagne && <Etapes cible="la récolte" onPhase={onPhase} />}
       <Campagne maPosition={maPosition} />
       {campagne && (
-        <Appel genre="campagne" nom="recolte" position={position} params={paramsCampagne(campagne)} titre={`Récolte · ${campagne.culture === 'mil' ? 'mil' : 'arachide'}`}>
+        <Appel genre="campagne" nom="recolte" position={position} params={paramsCampagne(campagne)} titre={`Récolte · ${nomCulture(campagne.culture).toLowerCase()}`}>
           {(r) => <Contenu r={r} campagne={campagne} />}
         </Appel>
       )}

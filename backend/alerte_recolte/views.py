@@ -64,6 +64,9 @@ class RecolteView(APIView):
             return Response({"detail": f"Date de semis dans le futur ou cycle hors limites "
                                        f"({CYCLE_MIN_JOURS} à {CYCLE_MAX_JOURS} jours)."},
                             status=status.HTTP_400_BAD_REQUEST)
+        if culture == "mais":
+            # Aucune règle de récolte sourcée pour le maïs : on ne reprend pas celle de l'arachide.
+            return Response({"ok": False, "erreur": "L'alerte de récolte du maïs n'est pas encore disponible."})
         pluvio = appeler("pluviometrie", *position)
         meteo = appeler("meteo", *position)
         if not (pluvio.get("ok") and meteo.get("ok")):

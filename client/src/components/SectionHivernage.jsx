@@ -3,6 +3,7 @@ import Etapes from './Etapes.jsx'
 import { Appel } from './Widgets.jsx'
 import { Carte, Icone, fr, jourMois } from './Cartes.jsx'
 import { paramsCampagne, useExploitation } from '../lib/exploitation.js'
+import { nomCulture } from '../lib/cultures.js'
 
 const jourLong = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
 
@@ -12,7 +13,7 @@ const DANGER = 'bg-danger-container text-on-danger-container'
 const NEUTRE = 'bg-surface-container text-on-surface-variant'
 
 // Période où le manque d'eau coûte le plus cher : de 30 à 70 jours après le semis (Cirad).
-// Django l'envoie dans `periode_sensible` (arachide : 30 à 70 jours ; mil : la floraison de la variété).
+// Django l'envoie dans `periode_sensible` (arachide : 30 à 70 jours ; mil : la floraison de la variété ; maïs : la mi-saison).
 const PERIODE_SENSIBLE_ARACHIDE = [30, 70]
 
 // Le champ `etat` et le message viennent de Django (pauses_seches/pauses.py : evaluer_alerte).
@@ -41,7 +42,7 @@ function Alerte({ a, culture }) {
   return (
     <section aria-label="Alerte de manque d’eau" className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-headline text-[15px] font-semibold">Manque d’eau · {culture === 'mil' ? 'mil' : 'arachide'}</h2>
+        <h2 className="font-headline text-[15px] font-semibold">Manque d’eau · {nomCulture(culture).toLowerCase()}</h2>
         <span className={`px-2 py-0.5 rounded-md text-xs font-semibold text-right ${e.classe}`}>{e.texte}</span>
       </div>
       <div className={`rounded-xl p-3 flex items-start gap-3 ${e.classe}`}>
@@ -257,7 +258,7 @@ export default function SectionHivernage({ position, maPosition, onPhase }) {
       {!campagne && <Etapes cible="l’hivernage" onPhase={onPhase} />}
       <Campagne maPosition={maPosition} />
       {campagne ? (
-        <Appel genre="campagne" nom="pauses" position={position} params={paramsCampagne(campagne)} titre={`Suivi hydrique · ${campagne.culture === 'mil' ? 'mil' : 'arachide'}`}>
+        <Appel genre="campagne" nom="pauses" position={position} params={paramsCampagne(campagne)} titre={`Suivi hydrique · ${nomCulture(campagne.culture).toLowerCase()}`}>
           {(r) => <Contenu r={r} />}
         </Appel>
       ) : null}

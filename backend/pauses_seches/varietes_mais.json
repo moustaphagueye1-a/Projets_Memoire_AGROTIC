@@ -1,0 +1,86 @@
+{
+  "source": "Catalogue officiel des espèces et des variétés cultivées au Sénégal (fiches maïs, pages 69 à 76)",
+  "regle": "Cycle retenu : la valeur haute de l'intervalle du catalogue. null = non renseigné dans le catalogue officiel (floraison_50 est vide pour les 8 variétés : la période sensible est alors toute la mi-saison).",
+  "varietes": [
+    {
+      "nom": "Xéewel Gi",
+      "cycle_min": 75,
+      "cycle_max": 80,
+      "floraison_50": null,
+      "hauteur_cm": 174,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (Sud de Thiès Kaolack, Fatick)",
+      "rendement_potentiel_grains": "2 – 3 t/ha"
+    },
+    {
+      "nom": "Noor 96",
+      "cycle_min": 80,
+      "cycle_max": 80,
+      "floraison_50": null,
+      "hauteur_cm": 160,
+      "resistance_secheresse": null,
+      "zones": "Culture irriguée ; pluviale (Fleuve Sénégal ; Kaolack, Fatick, Sénégal oriental, Casamance)",
+      "rendement_potentiel_grains": "2 – 3 t/ha"
+    },
+    {
+      "nom": "Doo Mer",
+      "cycle_min": 80,
+      "cycle_max": 80,
+      "floraison_50": null,
+      "hauteur_cm": 195,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (Kaolack, Fatick, Sénégal oriental, Casamance)",
+      "rendement_potentiel_grains": "2,5 t/ha"
+    },
+    {
+      "nom": "Sooror",
+      "cycle_min": 75,
+      "cycle_max": 80,
+      "floraison_50": null,
+      "hauteur_cm": 170,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (Sud de Thiès, Kaolack, Fatick)",
+      "rendement_potentiel_grains": "2 t/ha"
+    },
+    {
+      "nom": "Gaaw Na",
+      "cycle_min": 75,
+      "cycle_max": 80,
+      "floraison_50": null,
+      "hauteur_cm": 170,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (Fatick, Kaolack)",
+      "rendement_potentiel_grains": "2 t/ha"
+    },
+    {
+      "nom": "Jaboot",
+      "cycle_min": 90,
+      "cycle_max": 95,
+      "floraison_50": null,
+      "hauteur_cm": 200,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (Kaolack, Fatick, Sénégal oriental, Casamance)",
+      "rendement_potentiel_grains": "3 – 4 t/ha"
+    },
+    {
+      "nom": "Goor Yomboul",
+      "cycle_min": 90,
+      "cycle_max": 100,
+      "floraison_50": null,
+      "hauteur_cm": 200,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (Kaolack, Fatick, Sénégal oriental, Casamance)",
+      "rendement_potentiel_grains": "3 – 4 t/ha"
+    },
+    {
+      "nom": "Yaayi Séex",
+      "cycle_min": 95,
+      "cycle_max": 100,
+      "floraison_50": null,
+      "hauteur_cm": 175,
+      "resistance_secheresse": null,
+      "zones": "Culture pluviale (Kaolack, Fatick)",
+      "rendement_potentiel_grains": "3 t/ha"
+    }
+  ]
+}

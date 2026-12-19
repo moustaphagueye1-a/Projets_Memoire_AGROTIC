@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alertes, ETATS, Icone, Situation } from '../components/Cartes.jsx'
 import SatelliteParcelle from '../components/SatelliteParcelle.jsx'
 import { aujourdhuiIso, useExploitation } from '../lib/exploitation.js'
+import { nomCulture } from '../lib/cultures.js'
 import { Appel, Personnaliser, WidgetDonnee } from '../components/Widgets.jsx'
 import { useBesoins } from '../lib/appels.js'
 import { useWidgets } from '../lib/widgets.js'
@@ -51,7 +52,7 @@ function CarteCampagne({ aller }) {
       <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
         <h2 className="font-headline text-[15px] font-semibold">Ma campagne</h2>
         <p className="text-sm">
-          {campagne.culture === 'mil' ? 'Mil' : 'Arachide'} {campagne.variete} · jour {jour} sur {campagne.cycle}
+          {nomCulture(campagne.culture)} {campagne.variete} · jour {jour} sur {campagne.cycle}
         </p>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => aller('analyses', 'hivernage')} className={bouton}>Hivernage</button>

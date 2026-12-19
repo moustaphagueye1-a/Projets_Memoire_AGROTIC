@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Carte } from './Cartes.jsx'
 import Parcelle from './Parcelle.jsx'
 import { ZONES, useVarietesAdaptees } from '../lib/adaptation.js'
+import { deCulture, nomCulture } from '../lib/cultures.js'
 import {
   aujourdhuiIso,
   choisirVariete,
@@ -51,7 +52,6 @@ export function Formulaire({ campagne, onFini }) {
   const [erreur, setErreur] = useState('')
   const [occupe, setOccupe] = useState(false)
   const culture = cultureSel ?? campagne?.culture ?? cat.liste.find((v) => v.id === depart)?.culture ?? 'arachide'
-  const mil = culture === 'mil'
   const adaptees = useVarietesAdaptees(parcelle, culture).valeur?.varietes // classées pour la zone, sinon catalogue brut
   const liste = adaptees || cat.liste.filter((v) => (v.culture || 'arachide') === culture)
   const varieteId = varieteSel ?? (depart && liste.some((v) => v.id === depart) ? String(depart) : '')
@@ -70,7 +70,7 @@ export function Formulaire({ campagne, onFini }) {
   }
 
   return (
-    <Carte titre={`Ma campagne ${mil ? 'de mil' : 'd’arachide'}`}>
+    <Carte titre={`Ma campagne ${deCulture(culture)}`}>
       <form onSubmit={envoyer} className="flex flex-col gap-3">
         <p className="text-sm text-on-surface-variant">
           L’hivernage et la récolte suivent votre champ : indiquez votre date de semis et votre variété.
@@ -80,6 +80,7 @@ export function Formulaire({ campagne, onFini }) {
           <select id="culture" value={culture} disabled={!!campagne} onChange={(e) => { setCultureSel(e.target.value); setVarieteSel('') }} className={champ}>
             <option value="arachide">Arachide</option>
             <option value="mil">Mil</option>
+            <option value="mais">Maïs</option>
           </select>
         </div>
         <div className="flex flex-col gap-1">
@@ -183,7 +184,7 @@ export default function Campagne({ maPosition, sansParcelle = false }) {
               }
             >
               <p className="text-sm">
-                {campagne.culture === 'mil' ? 'Mil' : 'Arachide'} · {campagne.variete} ({campagne.cycle} j) · semée le {jourLong(campagne.semis)}
+                {nomCulture(campagne.culture)} · {campagne.variete} ({campagne.cycle} j) · semée le {jourLong(campagne.semis)}
               </p>
               {erreur && <p role="alert" className="text-sm text-danger">{erreur}</p>}
               {confirmer ? (

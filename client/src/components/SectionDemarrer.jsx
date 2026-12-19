@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Carte } from './Cartes.jsx'
 import { Formulaire } from './Campagne.jsx'
+import { nomCulture } from '../lib/cultures.js'
 import {
   choisirParcelle,
   supprimerCampagne,
@@ -10,7 +11,6 @@ import {
 
 const champ = 'min-h-12 rounded-xl bg-white border border-outline-variant px-3 text-sm w-full'
 const jour = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-const nomCulture = (c) => (c === 'mil' ? 'Mil' : 'Arachide')
 
 // 1. La parcelle : délimitée sur la carte satellite, modifiable, avec possibilité d'en ajouter une autre.
 function MaParcelle({ onTracer }) {
