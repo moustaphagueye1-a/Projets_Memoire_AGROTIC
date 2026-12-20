@@ -43,6 +43,7 @@ class PausesView(APIView):
 
     def get(self, request):
         aujourdhui = date.today()
+        contour = {}  # contour de la parcelle : sol et CN moyennés sur sa surface (rien si elle n'est pas tracée)
         if "campagne" in request.query_params:
             campagne = campagne_de(request)
             if isinstance(campagne, Response):
@@ -51,6 +52,8 @@ class PausesView(APIView):
             variete = {"nom": campagne.variete.nom, "cycle_max": campagne.cycle_jours,
                        "culture": campagne.variete.culture.code}
             semis = campagne.date_semis
+            if campagne.parcelle.contour:
+                contour = {"contour": campagne.parcelle.contour}
         else:
             position = _position(request)
             if isinstance(position, Response):
@@ -69,6 +72,6 @@ class PausesView(APIView):
         if semis.year < 1984 or semis < date(semis.year, 5, 1):
             return _refus("La date de semis doit être après le 1er mai (à partir de 1984).")
         try:
-            return Response(suivi.suivre(lat, lon, variete, semis, aujourdhui))
+            return Response(suivi.suivre(lat, lon, variete, semis, aujourdhui, **contour))
         except suivi.Indisponible as erreur:
             return Response({"ok": False, "erreur": str(erreur)})

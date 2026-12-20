@@ -90,7 +90,8 @@ class RecolteView(APIView):
         if not variete:
             return None
         try:
-            return suivi.wrsi_campagne(*position, variete, semis, cycle, date.today(), culture=culture)
+            contour = {"contour": campagne.parcelle.contour} if campagne is not None and campagne.parcelle.contour else {}
+            return suivi.wrsi_campagne(*position, variete, semis, cycle, date.today(), culture=culture, **contour)
         except Exception:  # panne de données : on ne bloque jamais le conseil de récolte
             log.exception("WRSI indisponible")
             return None

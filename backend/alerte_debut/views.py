@@ -12,7 +12,7 @@ from .config import SAISON
 from .fenetre import classer_date
 from .regles import evaluer
 from .sources import pluies_recentes
-from .zone import DONNEES, FONCTIONS, appeler, donnees_zone
+from .zone import DONNEES, FONCTIONS, appeler, donnees_zone, sol_parcelle
 
 
 class AlerteSemisView(APIView):
@@ -64,8 +64,20 @@ class AppelView(APIView):
 
 
 class DonneeView(AppelView):
-    """GET /api/donnees/<meteo|pluviometrie|sol|nasa>/?lat=..&lon=.. : donnée générale."""
+    """GET /api/donnees/<meteo|pluviometrie|sol|nasa>/?lat=..&lon=.. : donnée générale.
+
+    Pour le sol, ?parcelle=<id> : si cette parcelle (la vôtre) a un contour, le sol est la moyenne sur sa surface.
+    """
     catalogue = DONNEES
+
+    def get(self, request, nom):
+        ident = request.query_params.get("parcelle", "")
+        if nom == "sol" and ident.isdigit():
+            from exploitation.models import Parcelle
+            parcelle = Parcelle.objects.filter(utilisateur=request.user, pk=int(ident)).first()
+            if parcelle is not None and parcelle.contour:
+                return Response(sol_parcelle(parcelle.contour, round(parcelle.latitude, 2), round(parcelle.longitude, 2)))
+        return super().get(request, nom)
 
 
 class FonctionView(AppelView):

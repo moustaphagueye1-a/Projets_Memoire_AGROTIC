@@ -15,11 +15,11 @@ const abonner = (f) => {
 // Pour une campagne, la clé contient l'identifiant et ce qui la définit (semis, variété) : modifier la campagne
 // donne un autre appel.
 const cle = (genre, nom, p, params) =>
-  `${genre}:${nom}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}` + (params ? `:${params.cle}` : '')
+  `${genre}:${nom}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}` + (nom === 'sol' && p.parcelleId ? `:p${p.parcelleId}` : '') + (params ? `:${params.cle}` : '')
 
 function demander(genre, nom, p, params) {
   if (genre === 'campagne') return nom === 'pauses' ? getPauses(params.campagne) : getRecolte(params.campagne)
-  return (genre === 'fonction' ? getFonction : getDonnee)(nom, p.lat, p.lon)
+  return genre === 'fonction' ? getFonction(nom, p.lat, p.lon) : getDonnee(nom, p.lat, p.lon, nom === 'sol' ? p.parcelleId : undefined)
 }
 
 function charger(genre, nom, p, params) {

@@ -41,7 +41,9 @@ export const getZone = (lat, lon) =>
 
 // Une donnée générale (meteo, pluviometrie, sol, nasa) ou une fonction (semis), appelée à la demande
 const position = (lat, lon) => `?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`
-export const getDonnee = (nom, lat, lon) => request(`/donnees/${nom}/${position(lat, lon)}`, undefined, 'GET', ROOT)
+// parcelleId : pour le sol, moyenne sur la surface de la parcelle tracée (sinon sol du point central)
+export const getDonnee = (nom, lat, lon, parcelleId) =>
+  request(`/donnees/${nom}/${position(lat, lon)}${parcelleId ? `&parcelle=${parcelleId}` : ''}`, undefined, 'GET', ROOT)
 export const getFonction = (nom, lat, lon) => request(`/fonctions/${nom}/${position(lat, lon)}`, undefined, 'GET', ROOT)
 
 // Récolte : le résultat dépend de la culture de l'agriculteur (date de semis, cycle de la variété)

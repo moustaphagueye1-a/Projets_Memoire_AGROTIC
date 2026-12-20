@@ -6,6 +6,7 @@ Deux familles, volontairement séparées :
   - les FONCTIONS (semis) appellent elles-mêmes les données dont elles ont besoin.
 Chaque source est indépendante : si l'une tombe en panne, les autres restent disponibles.
 """
+import hashlib
 import json
 import logging
 import math
@@ -305,11 +306,16 @@ ASSETS_CIRAD = {
 }
 
 
-def _valeur_asset(ee, asset, point):
-    """Valeur d'un asset au point, ou None (hors couverture, pixel masqué, asset illisible)."""
+def _reducteur(ee, moyenne):
+    """Pixel central (un point) ou moyenne des pixels de la parcelle (un polygone)."""
+    return ee.Reducer.mean() if moyenne else ee.Reducer.first()
+
+
+def _valeur_asset(ee, asset, point, moyenne=False):
+    """Valeur d'un asset au point (ou moyenne sur le polygone), ou None (hors couverture, masque, asset illisible)."""
     try:
         img = ee.Image(asset).select(0).rename("v")
-        v = img.reduceRegion(ee.Reducer.first(), point, 30).getInfo().get("v")
+        v = img.reduceRegion(_reducteur(ee, moyenne), point, 30, maxPixels=10**8).getInfo().get("v")
     except Exception as erreur:
         log.warning("Asset CIRAD illisible (%s) : %s", asset.rsplit("/", 1)[-1], erreur)
         return None
@@ -323,16 +329,16 @@ def _pourcent_vol(v):
     return v * 100.0 if 0 < v <= 1.0 else v
 
 
-def _cirad(ee, point):
+def _cirad(ee, point, moyenne=False):
     """Réserve utile (mm/m) lue dans la carte du CIRAD, ou None si elle n'existe pas ici.
 
     D'abord la couche de réserve utile (mm/cm x 100) ; à défaut, capacité au champ moins point de
     flétrissement (%vol x 10). Ne lève jamais d'erreur : sans CIRAD, on garde l'estimation.
     """
     try:
-        awc = _valeur_asset(ee, ASSETS_CIRAD["awc"], point)
-        fc = _valeur_asset(ee, ASSETS_CIRAD["fc"], point)
-        pwp = _valeur_asset(ee, ASSETS_CIRAD["pwp"], point)
+        awc = _valeur_asset(ee, ASSETS_CIRAD["awc"], point, moyenne)
+        fc = _valeur_asset(ee, ASSETS_CIRAD["fc"], point, moyenne)
+        pwp = _valeur_asset(ee, ASSETS_CIRAD["pwp"], point, moyenne)
         fc = _pourcent_vol(fc) if fc else None
         pwp = _pourcent_vol(pwp) if pwp else None
         ru = awc * 100.0 if awc else None
@@ -346,16 +352,18 @@ def _cirad(ee, point):
         return None
 
 
-def _sol_isdasoil(lat, lon):
+def _sol_isdasoil(lat, lon, contour=None):
+    """Sol au point central ; avec un contour, moyenne des pixels de 30 m à l'intérieur de la parcelle."""
     ee = _earth_engine()
-    point = ee.Geometry.Point([lon, lat])
+    moyenne = bool(contour)
+    point = ee.Geometry.Polygon([contour]) if moyenne else ee.Geometry.Point([lon, lat])
 
     def bande(nom, asset):
         return ee.Image(ISDA + asset).select("mean_0_20").rename(nom)
 
     image = ee.Image.cat([bande("sable", "sand_content"), bande("limon", "silt_content"),
                           bande("argile", "clay_content"), bande("carbone", "carbon_organic")])
-    v = image.reduceRegion(ee.Reducer.first(), point, 30).getInfo()
+    v = image.reduceRegion(_reducteur(ee, moyenne), point, 30, maxPixels=10**8).getInfo()
     if any(v.get(k) is None for k in ("sable", "limon", "argile", "carbone")):
         raise ValueError("Position hors de la couverture iSDAsoil (Afrique)")
 
@@ -368,15 +376,19 @@ def _sol_isdasoil(lat, lon):
 
     ph = None
     try:  # le pH est facultatif : son absence ne doit pas faire perdre le reste
-        brut_ph = bande("ph", "ph").reduceRegion(ee.Reducer.first(), point, 30).getInfo().get("ph")
+        brut_ph = bande("ph", "ph").reduceRegion(_reducteur(ee, moyenne), point, 30, maxPixels=10**8).getInfo().get("ph")
         if brut_ph is not None:
             ph = brut_ph / 10.0 if brut_ph > 14 else brut_ph  # stocké en pH x 10
     except Exception as erreur:
         log.warning("pH iSDAsoil indisponible : %s", erreur)
 
-    return _fiche_sol(sable, limon, argile, ph, carbone,
-                      "iSDAsoil (Hengl et al., 2021), couche 0-20 cm", lat, lon,
-                      cirad=_cirad(ee, point))
+    fiche = _fiche_sol(sable, limon, argile, ph, carbone,
+                       "iSDAsoil (Hengl et al., 2021), couche 0-20 cm", lat, lon,
+                       cirad=_cirad(ee, point, moyenne))
+    if moyenne:  # nombre de pixels de 30 m dans la parcelle, pour l'afficher
+        n = ee.Image.constant(1).reduceRegion(ee.Reducer.count(), point, 30, maxPixels=10**8).getInfo().get("constant")
+        fiche["surface"] = {"pixels": int(n or 0), "methode": "moyenne des pixels de la parcelle"}
+    return fiche
 
 
 # -- SoilGrids : source de secours, mondiale et sans identifiants
@@ -418,6 +430,25 @@ def _sol(lat, lon):
     fiche["source"] += " (iSDAsoil indisponible)"
     fiche["repli"] = True  # gardé peu de temps en cache, pour réessayer iSDAsoil bientôt
     return fiche
+
+
+def sol_parcelle(contour, lat, lon):
+    """Sol d'une parcelle tracée : moyenne sur sa surface si Earth Engine répond, sinon sol du point central.
+
+    Le résultat est gardé 30 jours (le contour fixe la clé). Jamais d'erreur : une panne renvoie
+    le sol du point central, signalé par l'absence de la clé « surface ».
+    """
+    cle = "solsurf_" + hashlib.md5(json.dumps(contour).encode()).hexdigest()
+    valeur = cache.get(cle)
+    if valeur is not None:
+        return valeur
+    try:
+        valeur = _sol_isdasoil(lat, lon, contour)
+    except Exception as erreur:
+        log.warning("Sol de la surface indisponible (%s) : sol du point central", erreur)
+        return appeler("sol", lat, lon)
+    cache.set(cle, valeur, 30 * 24 * 3600)
+    return {"date": date.today().isoformat(), "position": {"lat": lat, "lon": lon}, **valeur}
 
 
 # ---------------------------------------------------------------- alerte de semis

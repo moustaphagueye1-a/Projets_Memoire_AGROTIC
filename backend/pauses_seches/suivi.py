@@ -2,6 +2,7 @@
 
 Données : pluie et ET0 d'Open-Meteo, réserve utile de la fiche de sol (CIRAD), CN de GCN250.
 """
+import hashlib
 import json
 import logging
 from datetime import date, timedelta
@@ -60,15 +61,18 @@ def meteo_saison(lat, lon, debut, fin, aujourdhui):
     return pluie, et0
 
 
-def curve_number(lat, lon):
-    """(CN, source). Sans Earth Engine : valeur par défaut, signalée comme telle."""
-    cle = f"cn_{lat:.3f}_{lon:.3f}"
+def curve_number(lat, lon, contour=None):
+    """(CN, source). Avec un contour : moyenne des pixels de la parcelle. Sans Earth Engine : valeur par défaut."""
+    cle = f"cn_{lat:.3f}_{lon:.3f}" + (f"_{hashlib.md5(json.dumps(contour).encode()).hexdigest()[:10]}" if contour else "")
     valeur = cache.get(cle)
     if valeur is not None:
         return valeur, "GCN250"
     try:
         ee = zone._earth_engine()
-        valeur = zone._valeur_asset(ee, ASSET_CN, ee.Geometry.Point([lon, lat]))
+        if contour:
+            valeur = zone._valeur_asset(ee, ASSET_CN, ee.Geometry.Polygon([contour]), moyenne=True)
+        else:
+            valeur = zone._valeur_asset(ee, ASSET_CN, ee.Geometry.Point([lon, lat]))
     except Exception as erreur:
         log.warning("GCN250 indisponible : %s", erreur)
         valeur = None
@@ -78,7 +82,7 @@ def curve_number(lat, lon):
     return valeur, "GCN250"
 
 
-def suivre(lat, lon, variete, semis, aujourdhui):
+def suivre(lat, lon, variete, semis, aujourdhui, contour=None):
     """Résultat complet pour l'écran. `variete` : un élément de varietes()."""
     cycle = variete["cycle_max"]
     recolte = semis + timedelta(days=cycle)
@@ -89,11 +93,12 @@ def suivre(lat, lon, variete, semis, aujourdhui):
     except (KeyError, ValueError):
         raise Indisponible("Cette culture ou cette variété n'est pas encore prise en charge.")
 
-    sol = zone.appeler("sol", lat, lon)
+    # Parcelle tracée : sol et CN moyennés sur sa surface ; sinon, au point central
+    sol = zone.sol_parcelle(contour, lat, lon) if contour else zone.appeler("sol", lat, lon)
     ru = sol.get("reserve_utile")
     if not sol.get("ok") or not ru:
         raise Indisponible("Les données de sol sont indisponibles pour cette position.")
-    cn, source_cn = curve_number(lat, lon)
+    cn, source_cn = curve_number(lat, lon, contour)
 
     fin = min(recolte, aujourdhui + timedelta(days=pauses.HORIZON_JOURS))
     try:
@@ -126,18 +131,18 @@ def suivre(lat, lon, variete, semis, aujourdhui):
                    "reserve": round(x.reserve, 1), "seuil_stress": round(x.seuil_stress, 1),
                    "taw": round(x.taw, 1), "stress": x.ks < 1, "prevision": x.date > aujourdhui}
                   for x in jours if x.jas >= 0],
-        "parametres": {"reserve_utile": ru, "source_sol": sol.get("reserve_source"),
+        "parametres": {"reserve_utile": ru, "source_sol": sol.get("reserve_source"), "sol_sur_surface": bool(sol.get("surface")),
                        "cn": round(cn), "source_cn": source_cn,
                        "source_meteo": "Open-Meteo (pluie et ET0)"},
     }
 
 
-def wrsi_campagne(lat, lon, nom, semis, cycle, aujourdhui, culture="arachide"):
+def wrsi_campagne(lat, lon, nom, semis, cycle, aujourdhui, culture="arachide", contour=None):
     """WRSI d'une campagne (valeur entre 0 et 1, ou None si le bilan hydrique est indisponible).
 
     Utilisé par la récolte et à la clôture d'une campagne. Même calcul que `suivre` : un seul bilan.
     """
     try:
-        return suivre(lat, lon, {"nom": nom, "cycle_max": cycle, "culture": culture}, semis, aujourdhui)["wrsi"]["valeur"]
+        return suivre(lat, lon, {"nom": nom, "cycle_max": cycle, "culture": culture}, semis, aujourdhui, contour)["wrsi"]["valeur"]
     except Indisponible:
         return None

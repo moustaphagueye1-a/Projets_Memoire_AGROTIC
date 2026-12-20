@@ -287,6 +287,11 @@ export function Sol({ sol }) {
           {fr(sol.point_fletrissement)} % (teneur en eau du sol).
         </p>
       )}
+      {sol.surface && (
+        <p className="text-sm bg-primary-container text-on-primary-container rounded-xl p-3">
+          Sol calculé sur la surface de votre parcelle : moyenne de {sol.surface.pixels} pixels de 30 m.
+        </p>
+      )}
       <p className="text-xs text-on-surface-variant">
         Texture, carbone et pH : {sol.source}. Réserve utile : {sol.reserve_source}.
         {!sol.reserve_source?.startsWith('CIRAD') && ' Elle diffère des mesures locales.'}

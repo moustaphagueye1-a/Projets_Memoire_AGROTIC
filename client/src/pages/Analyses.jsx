@@ -53,7 +53,7 @@ export default function Analyses({ position, phase, onPhase, onTracer }) {
           </div>
           {semisPret && (
             <div className={COL}>
-              <Appel nom="sol" position={position}>
+              <Appel nom="sol" position={lieu}>
                 {(sol) => <Sol sol={sol} />}
               </Appel>
             </div>
