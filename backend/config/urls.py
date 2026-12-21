@@ -8,6 +8,10 @@ from alerte_debut.views import FenetreSemisView
 
 
 
+admin.site.site_header = "AGRI-ALERTE"
+admin.site.site_title = "AGRI-ALERTE"
+admin.site.index_title = "Administration du système d'alerte"
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/auth/', include('dj_rest_auth.urls')),
