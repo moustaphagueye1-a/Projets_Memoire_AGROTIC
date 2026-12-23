@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Carte } from './Cartes.jsx'
+import { useLocation, useNavigate } from 'react-router'
+import { Carte, Icone } from './Cartes.jsx'
+import FicheVariete from './FicheVariete.jsx'
 import { ZONES, jourMoisTexte, useVarietesAdaptees } from '../lib/adaptation.js'
 import { choisirVariete, libelleVariete, useExploitation } from '../lib/exploitation.js'
 import { CULTURES, nomCulture } from '../lib/cultures.js'
@@ -17,7 +19,7 @@ function Ligne({ label, valeur }) {
   )
 }
 
-function Fiche({ v }) {
+export function Fiche({ v }) {
   const r = v.resistances || {}
   const mil = v.culture === 'mil'
   const mais = v.culture === 'mais'
@@ -65,7 +67,7 @@ function Fiche({ v }) {
   )
 }
 
-function Variete({ v, choisie, onChoisir }) {
+function Variete({ v, choisie, onChoisir, onOuvrir }) {
   const n = ZONES[v.zone_statut] || ZONES.inconnue
   return (
     <li className={`rounded-xl border p-3 flex flex-col gap-2 ${choisie ? 'border-primary bg-primary-container/40' : 'border-outline-variant bg-white'}`}>
@@ -78,7 +80,12 @@ function Variete({ v, choisie, onChoisir }) {
             {` · sécheresse : ${v.resistance_libelle.toLowerCase()}`}
           </p>
         </div>
-        <span className={`px-2 py-0.5 rounded-md text-xs font-semibold text-right shrink-0 ${n.classe}`}>{n.texte}</span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className={`px-2 py-0.5 rounded-md text-xs font-semibold text-right ${n.classe}`}>{n.texte}</span>
+          <button onClick={() => onOuvrir(v.id)} aria-label={`Ouvrir la fiche de ${v.nom}`} title="Voir la fiche" className="size-9 rounded-lg border border-outline-variant text-primary">
+            <Icone nom="open_in_new" className="text-[18px]" />
+          </button>
+        </div>
       </div>
       <ul className="flex flex-col gap-0.5 text-sm text-on-surface-variant">
         {v.raisons.map((r) => (
@@ -107,6 +114,9 @@ function ChoixCulture({ culture }) {
   const [cycleMax, setCycleMax] = useState(0)
   const [rendementMin, setRendementMin] = useState(0)
   const [citeeSeule, setCiteeSeule] = useState(false)
+  // La fiche ouverte est notée dans l'historique : le bouton « retour » du téléphone la referme.
+  const navigate = useNavigate()
+  const location = useLocation()
 
   if (chargement)
     return (
@@ -123,6 +133,8 @@ function ChoixCulture({ culture }) {
     )
 
   const { zone, varietes } = valeur
+  const fiche = varietes.find((v) => v.id === location.state?.fiche)
+  const ouvrir = (id) => navigate(location, { state: { ...location.state, fiche: id } })
   const visibles = varietes.filter(
     (v) => (!cycleMax || v.cycle_max <= cycleMax) && (!rendementMin || (v.rendement_t_ha ?? 0) >= rendementMin) && (!citeeSeule || v.zone_statut === 'citee'),
   )
@@ -172,9 +184,10 @@ function ChoixCulture({ culture }) {
       {visibles.length === 0 && <p className="text-sm text-on-surface-variant">Aucune variété ne correspond à ces filtres.</p>}
       <ul className="flex flex-col gap-3 2xl:grid 2xl:grid-cols-2 2xl:items-start">
         {visibles.map((v) => (
-          <Variete key={v.id} v={v} choisie={v.id === varieteChoisie} onChoisir={choisirVariete} />
+          <Variete key={v.id} v={v} choisie={v.id === varieteChoisie} onChoisir={choisirVariete} onOuvrir={ouvrir} />
         ))}
       </ul>
+      {fiche && <FicheVariete v={fiche} choisie={fiche.id === varieteChoisie} onChoisir={(id) => { navigate(-1); choisirVariete(id) }} onRetour={() => navigate(-1)} />}
     </Carte>
   )
 }
