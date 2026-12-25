@@ -37,7 +37,7 @@ function Tuile({ icone, label, valeur, sous }) {
 
 // ---------------------------------------------------------------- alerte
 
-function Alerte({ a, culture }) {
+function Alerte({ a, culture, rendement }) {
   const e = ETATS[a.etat] || ETATS.aucune
   return (
     <section aria-label="Alerte de manque d’eau" className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
@@ -59,6 +59,7 @@ function Alerte({ a, culture }) {
           <Tuile icone="grass" label="En période sensible" valeur={`${a.jours_stress_periode_sensible} j`} />
         </div>
       )}
+      {rendement && <p className="text-sm">{rendement.message}</p>}
       {a.previsions_disponibles === false && (
         <p className="text-xs text-on-surface-variant">Les prévisions de pluie ne sont pas disponibles : l’alerte repose sur les jours déjà observés.</p>
       )}
@@ -235,7 +236,7 @@ function Contenu({ r }) {
   const p = r.parametres || {}
   return (
     <>
-      <Alerte a={r.alerte} culture={r.culture} />
+      <Alerte a={r.alerte} culture={r.culture} rendement={r.rendement} />
       <Situation r={r} />
       <Suivi r={r} />
       <p className="text-xs text-on-surface-variant px-1">

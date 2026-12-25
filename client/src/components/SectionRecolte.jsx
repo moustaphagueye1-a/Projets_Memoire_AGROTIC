@@ -235,6 +235,7 @@ export function BilanEau({ position }) {
   const seuil = valeur.regle.wrsi_suffisant
   return (
     <Carte titre="Bilan hydrique de la campagne" droite="indice WRSI">
+      {valeur.rendement && <p className="text-sm font-semibold">{valeur.rendement.message}</p>}
       {eau.disponible ? (
         <>
           <div className="flex items-baseline gap-3">

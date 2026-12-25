@@ -148,6 +148,7 @@ function Precedentes({ liste }) {
               Récoltée le {c.date_recolte_reelle ? jourLong(c.date_recolte_reelle, true) : 'date inconnue'}
               {c.wrsi_final != null && <> · WRSI final {c.wrsi_final.toFixed(2).replace('.', ',')}</>}
             </span>
+            {c.rendement && <span className="text-on-surface-variant">{c.rendement.message}</span>}
           </li>
         ))}
       </ul>

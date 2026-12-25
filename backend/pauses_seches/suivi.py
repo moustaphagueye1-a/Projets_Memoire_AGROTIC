@@ -12,6 +12,7 @@ import requests
 from django.core.cache import cache
 
 from alerte_debut import zone
+from alerte_recolte.rendement import bilan_rendement, message_alerte
 from alerte_debut.sources import ARCHIVE, FORECAST, MARGE_JOURS
 
 from . import cultures, pauses
@@ -112,6 +113,8 @@ def suivre(lat, lon, variete, semis, aujourdhui, contour=None):
         raise Indisponible("La pluie ou l'ET0 de la saison sont incomplètes. Réessayez plus tard.")
 
     alerte = pauses.evaluer_alerte(jours, aujourdhui, semis, cycle, params, periode)
+    alerte["message"] = message_alerte(code, alerte)
+    indice = pauses.wrsi(jours, semis, cycle, aujourdhui)
     situation = None
     if aujourdhui <= recolte:
         x = next(j for j in jours if j.date == aujourdhui)
@@ -125,7 +128,8 @@ def suivre(lat, lon, variete, semis, aujourdhui, contour=None):
         "semis": semis.isoformat(), "recolte_prevue": recolte.isoformat(),
         "date": aujourdhui.isoformat(),
         "alerte": alerte,
-        "wrsi": pauses.wrsi(jours, semis, cycle, aujourdhui),
+        "wrsi": indice,
+        "rendement": bilan_rendement(code, indice["valeur"], aujourdhui >= recolte),
         "situation": situation,
         "jours": [{"date": x.date.isoformat(), "jas": x.jas, "pluie": round(x.pluie, 1),
                    "reserve": round(x.reserve, 1), "seuil_stress": round(x.seuil_stress, 1),

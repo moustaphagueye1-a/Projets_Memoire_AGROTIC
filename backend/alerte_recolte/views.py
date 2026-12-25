@@ -1,5 +1,5 @@
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -12,6 +12,7 @@ from pauses_seches import suivi
 
 from .config import CYCLE_MAX_JOURS, CYCLE_MIN_JOURS
 from .regles import evaluer_recolte
+from .rendement import bilan_rendement
 from .regles_mil import evaluer_recolte_mil
 
 log = logging.getLogger(__name__)
@@ -79,7 +80,8 @@ class RecolteView(APIView):
                                            pluvio["pluie_jour"], wrsi=wrsi)
         else:
             resultat = evaluer_recolte(semis, cycle, pluvio["pluie_jour"], meteo["previsions"], wrsi=wrsi)
-        return Response({"ok": True, **resultat})
+        rendement = bilan_rendement(culture, wrsi, date.today() >= semis + timedelta(days=cycle))
+        return Response({"ok": True, **resultat, "rendement": rendement})
 
     @staticmethod
     def _wrsi(campagne, variete, position, semis, cycle, culture):
