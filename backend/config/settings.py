@@ -34,9 +34,8 @@ DEBUG = True
 ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
-    '192.168.1.165',
+    '192.168.1.167',
 ]
-
 
 # Application definition
 
@@ -134,6 +133,7 @@ CORS_ALLOWED_ORIGINS = [
     'http://127.0.0.1:5173',
     'http://192.168.1.165:5173',
 ]
+CSRF_TRUSTED_ORIGINS = ['https://rheumily-unescutcheoned-anissa.ngrok-free.dev']
 CORS_ALLOW_CREDENTIALS = True
 
 

@@ -3,7 +3,7 @@ from .config import JOUR_SEC_MM, PROFILS, PROFIL_ACTIF
 
 MESSAGES = {
     "attente": "Attendez, la saison n'a pas démarré.",
-    "semis_possible": "Fenêtre de semis ouverte (à confirmer).",
+    "semis_possible": "Pluie utile tombée (à confirmer).",
     "faux_depart": "Faux départ : attendez la prochaine pluie utile.",
     "saison_confirmee": "Le début de saison est confirmé.",
 }
@@ -19,7 +19,7 @@ def _plus_longue_seche(p: pd.Series) -> int:
 def _candidats(p: pd.Series, profil: dict):
     cumul = p.rolling(profil["jours_cumul"], min_periods=1).sum()
     res, dernier = [], None
-    for d in cumul[cumul >= profil["cumul_mm"]].index:
+    for d in cumul[cumul.round(2) > profil["cumul_mm"]].index:
         if dernier is None or (d - dernier).days > profil["jours_cumul"]:
             res.append(d)
         dernier = d

@@ -1,12 +1,13 @@
 from datetime import date
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pandas as pd
 from django.test import SimpleTestCase
-from rest_framework.test import APIRequestFactory
+from rest_framework.test import APIRequestFactory, force_authenticate
 
 from .regles import evaluer
-from .views import AlerteSemisView
+from .views import AlerteSemisView, FonctionView
 
 
 def serie(valeurs, debut="2026-05-01"):
@@ -19,6 +20,10 @@ class TestRegles(SimpleTestCase):
         r = evaluer(serie([0] * 40))
         self.assertEqual(r["etat"], "attente")
         self.assertIsNone(r["debut"])
+
+    def test_20_mm_pile_ne_suffisent_pas(self):
+        self.assertEqual(evaluer(serie([0] * 10 + [20] + [0] * 5))["etat"], "attente")
+        self.assertEqual(evaluer(serie([0] * 10 + [20.1] + [0] * 5))["etat"], "semis_possible")
 
     def test_semis_possible(self):
         r = evaluer(serie([0] * 10 + [25] + [2] * 10))
@@ -61,3 +66,20 @@ class TestVue(SimpleTestCase):
     def test_en_saison(self):
         data = self.appeler(date(2026, 6, 15), serie([0] * 10 + [25] + [2] * 10))
         self.assertEqual(data["etat"], "semis_possible")
+
+class TestVueConseil(SimpleTestCase):
+    def appeler(self, query):
+        req = APIRequestFactory().get("/api/fonctions/semis/" + query)
+        force_authenticate(req, user=SimpleNamespace(is_authenticated=True))
+        semis = {"date": "2026-07-01", "ok": True, "etat": "semis_possible", "message": "x"}
+        with patch("alerte_debut.views.appeler", return_value=semis), patch("alerte_debut.views.date") as d:
+            d.today.return_value = date(2026, 7, 1)
+            return FonctionView.as_view()(req, nom="semis").data
+
+    def test_conseil_pres_de_kaolack(self):
+        r = self.appeler("?lat=14.15&lon=-16.07&cycle=90")
+        self.assertEqual((r["conseil"]["code"], r["conseil"]["score"]), ("ideale", 100.0))
+
+    def test_pas_de_conseil_loin_de_kaolack_ou_sans_cycle(self):
+        self.assertNotIn("conseil", self.appeler("?lat=12.58&lon=-16.27&cycle=90"))
+        self.assertNotIn("conseil", self.appeler("?lat=14.15&lon=-16.07"))

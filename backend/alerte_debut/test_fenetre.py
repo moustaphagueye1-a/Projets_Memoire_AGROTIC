@@ -62,28 +62,11 @@ class TestReussite(SimpleTestCase):
     def reussit(self, serie, date, cycle=90):
         return bool(fenetre.reussites_annee(serie, 2001, cycle, [date])[0])
 
-    def test_pause_de_20_jours_apres_le_semis_est_un_faux_depart(self):
+    def test_une_pause_apres_le_semis_ne_change_pas_le_score(self):
         p = annee_serie(2001, 5.0)
-        p["2001-06-21":"2001-07-10"] = 0.0          # 20 jours secs
+        p["2001-06-21":"2001-07-10"] = 0.0          # 20 jours secs : jugé sur l'année en cours, pas ici
         p["2001-10-11":] = 0.0                       # fin de saison le 10 octobre
-        self.assertFalse(self.reussit(p, "06-20"))
-
-    def test_pause_de_19_jours_n_est_pas_un_faux_depart(self):
-        p = annee_serie(2001, 5.0)
-        p["2001-06-21":"2001-07-09"] = 0.0          # 19 jours secs
-        p["2001-10-11":] = 0.0
         self.assertTrue(self.reussit(p, "06-20"))
-
-    def test_pause_qui_deborde_des_30_jours_ne_compte_pas(self):
-        # semis le 20 juin : la fenêtre va jusqu'au 20 juillet.
-        p = annee_serie(2001, 5.0)
-        p["2001-10-11":] = 0.0
-        p["2001-07-02":"2001-07-21"] = 0.0          # 20 jours, finit le 21 juillet : déborde
-        self.assertTrue(self.reussit(p, "06-20"))
-        q = annee_serie(2001, 5.0)
-        q["2001-10-11":] = 0.0
-        q["2001-07-01":"2001-07-20"] = 0.0          # 20 jours, finit le 20 juillet : tient
-        self.assertFalse(self.reussit(q, "06-20"))
 
     def test_fermeture_du_semis(self):
         p = pluvieuse_jusqu_au("10-10")             # fin de saison : 10 octobre
@@ -160,8 +143,8 @@ class TestReferenceChirps(SimpleTestCase):
     def test_fenetre_fleur11_90_jours(self):
         taux = fenetre.taux_par_date(self.pluie, 90, range(1984, 2026))
         f = fenetre.fenetres(taux)
-        self.assertEqual(f["ideale"][-1], ["06-19", "07-06"])
-        self.assertEqual(f["tolerable"][-1], ["07-07", "07-16"])
+        self.assertEqual(f["ideale"], [["05-01", "07-06"]])
+        self.assertEqual(f["tolerable"], [["07-07", "07-16"]])
 
 
 class TestVue(SimpleTestCase):

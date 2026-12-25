@@ -8,11 +8,14 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .config import SAISON
+from .config import KAOLACK, SAISON
+from .conseil import conseiller
 from .fenetre import classer_date
 from .regles import evaluer
 from .sources import pluies_recentes
-from .zone import DONNEES, FONCTIONS, appeler, donnees_zone, sol_parcelle
+from .zone import DONNEES, FONCTIONS, appeler, distance_km, donnees_zone, sol_parcelle
+
+RAYON_ETUDE_KM = 30  # le score vient de l'étude des pluies de Kaolack
 
 
 class AlerteSemisView(APIView):
@@ -81,8 +84,22 @@ class DonneeView(AppelView):
 
 
 class FonctionView(AppelView):
-    """GET /api/fonctions/<semis>/?lat=..&lon=.. : fonction, qui appelle elle-même ses données."""
+    """GET /api/fonctions/<semis>/?lat=..&lon=.. : fonction, qui appelle elle-même ses données.
+
+    Pour le semis, ?cycle=<jours> ajoute le conseil et le score de la date du jour (près de Kaolack).
+    """
     catalogue = FONCTIONS
+
+    def get(self, request, nom):
+        reponse = super().get(request, nom)
+        cycle = request.query_params.get("cycle", "")
+        if nom == "semis" and cycle.isdigit() and reponse.status_code == 200 and reponse.data.get("ok"):
+            lat, lon = _position(request)
+            if distance_km(lat, lon, KAOLACK["lat"], KAOLACK["lon"]) <= RAYON_ETUDE_KM:
+                conseil = conseiller(reponse.data["etat"], int(cycle), date.today().strftime("%m-%d"))
+                if conseil:
+                    reponse.data = {**reponse.data, "conseil": conseil}
+        return reponse
 
 
 FICHIER_FENETRES = Path(__file__).resolve().parent / "fenetres_kaolack.json"

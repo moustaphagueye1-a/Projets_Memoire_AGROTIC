@@ -19,7 +19,7 @@ const cle = (genre, nom, p, params) =>
 
 function demander(genre, nom, p, params) {
   if (genre === 'campagne') return nom === 'pauses' ? getPauses(params.campagne) : getRecolte(params.campagne)
-  return genre === 'fonction' ? getFonction(nom, p.lat, p.lon) : getDonnee(nom, p.lat, p.lon, nom === 'sol' ? p.parcelleId : undefined)
+  return genre === 'fonction' ? getFonction(nom, p.lat, p.lon, params?.cycle) : getDonnee(nom, p.lat, p.lon, nom === 'sol' ? p.parcelleId : undefined)
 }
 
 function charger(genre, nom, p, params) {

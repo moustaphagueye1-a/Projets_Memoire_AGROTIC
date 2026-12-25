@@ -1,6 +1,7 @@
 SAISON = {"debut_recherche": "05-01", "fin_recherche": "09-30"}
 JOUR_SEC_MM = 1  # un jour est sec si pluie < 1 mm
 
+# cumul_mm : la pluie doit DÉPASSER ce seuil (GTP/ANACIM : « supérieure à 20 mm »).
 PROFILS = {
     "anacim":    {"cumul_mm": 20, "jours_cumul": 3, "sequence_seche": 20, "fenetre_jours": 30},
     "sivakumar": {"cumul_mm": 20, "jours_cumul": 3, "sequence_seche": 7,  "fenetre_jours": 30},
@@ -12,20 +13,17 @@ KAOLACK = {"lat": 14.15, "lon": -16.07}  # approximatif
 # ---------------------------------------------------------------------------
 # Modèle de fenêtre de semis (arachide, Kaolack)
 # ---------------------------------------------------------------------------
-# Faux départ : GTP/ANACIM 2024 (>20 mm, puis pause de 20 jours ou plus dans les 30 jours).
-FAUX_DEPART = {"pause_jours": 20, "fenetre_jours": 30}
-
 # Fin de saison : GTP/ANACIM 2024, p. 16 (légende de la figure 8) : dernière pluie > 1 mm
 # suivie d'une pause d'au moins deux décades, à partir du 15 septembre.
 # La clause « dans les trente jours qui suivent » est ambiguë : elle n'est pas appliquée.
 FIN_SAISON = {"debut": "09-15", "pause_jours": 20}
 
-# Choix de décision (non issus d'une source) : part des années où le semis réussit.
+# Choix de décision (non issus d'une source) : part des années où le cycle a le temps de finir.
 SEUILS_CONSEIL = {"ideale": 0.95, "tolerable": 0.80}
 
 # Période étudiée et dates de semis testées (jour-mois).
 ANNEES_ETUDE = (1984, 2025)   # ET0 disponible dès 1984 (rayonnement NASA POWER)
-DATES_SEMIS = ("06-01", "08-31")
+DATES_SEMIS = ("05-01", "09-30")  # mêmes bornes que la recherche du début de saison
 
 # Cycles : base de données variétale (ISRA). Clé -> (libellé, durée en jours).
 VARIETES = {

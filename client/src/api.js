@@ -44,7 +44,8 @@ const position = (lat, lon) => `?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`
 // parcelleId : pour le sol, moyenne sur la surface de la parcelle tracée (sinon sol du point central)
 export const getDonnee = (nom, lat, lon, parcelleId) =>
   request(`/donnees/${nom}/${position(lat, lon)}${parcelleId ? `&parcelle=${parcelleId}` : ''}`, undefined, 'GET', ROOT)
-export const getFonction = (nom, lat, lon) => request(`/fonctions/${nom}/${position(lat, lon)}`, undefined, 'GET', ROOT)
+export const getFonction = (nom, lat, lon, cycle) =>
+  request(`/fonctions/${nom}/${position(lat, lon)}${cycle ? `&cycle=${cycle}` : ''}`, undefined, 'GET', ROOT)
 
 // Récolte : le résultat dépend de la culture de l'agriculteur (date de semis, cycle de la variété)
 // Exploitation de l'agriculteur : variétés (catalogue), parcelles et campagnes enregistrées en base

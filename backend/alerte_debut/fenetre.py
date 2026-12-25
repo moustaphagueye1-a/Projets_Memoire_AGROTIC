@@ -1,9 +1,9 @@
-"""Fenêtre de semis de l'arachide à Kaolack : faux départ ANACIM + fermeture du semis.
+"""Fenêtre de semis à Kaolack : la culture a-t-elle le temps de finir son cycle ?
 
-Un semis à la date D, l'année A, réussit si :
-  1. il n'y a pas de faux départ : aucune pause de 20 jours secs ou plus dans les 30 jours après D ;
-  2. le cycle finit avant la fin de saison : D + cycle <= fin de saison de l'année A.
-Le taux de réussite d'une date est la part des années où le semis réussit.
+Un semis à la date D, l'année A, réussit si le cycle finit avant la fin de saison :
+D + cycle <= fin de saison de l'année A.
+Le score (taux de réussite) d'une date est la part des années passées où le semis réussit.
+Le faux départ n'entre pas dans le score : il se vérifie sur l'année en cours (regles.py).
 
 Le module ne dépend pas de Django : seulement de pandas, numpy et alerte_debut.config.
 Toutes les dates « jour-mois » sont des textes "MM-JJ".
@@ -11,7 +11,7 @@ Toutes les dates « jour-mois » sont des textes "MM-JJ".
 import numpy as np
 import pandas as pd
 
-from .config import (ANNEES_ETUDE, DATES_SEMIS, FAUX_DEPART, FIN_SAISON, JOUR_SEC_MM,
+from .config import (ANNEES_ETUDE, DATES_SEMIS, FIN_SAISON, JOUR_SEC_MM,
                      SEUILS_CONSEIL, STOCK, VARIETES)
 
 DEBUT_ANNEE = "05-01"   # début de la série journalière utilisée (début de recherche)
@@ -89,17 +89,8 @@ def reussites_annee(pluie, annee, cycle, dates=None):
     """Tableau de booléens : le semis réussit-il à chaque date de `dates` ("MM-JJ") ?"""
     dates = dates or dates_semis()
     s = _serie_annee(pluie, annee, "Pluie")
-    secs = (s < JOUR_SEC_MM).to_numpy()
-    pauses = _debuts_de_pause(secs, FAUX_DEPART["pause_jours"])
     fin = (fin_de_saison(pluie, annee) - s.index[0]).days
-    # une pause de P jours tient dans les F jours qui suivent D si elle débute entre D+1 et D+F-P+1
-    marge = FAUX_DEPART["fenetre_jours"] - FAUX_DEPART["pause_jours"] + 1
-    res = []
-    for mmjj in dates:
-        j = _decalage(mmjj)
-        faux_depart = bool(pauses[j + 1: j + 1 + marge].any())
-        res.append((not faux_depart) and (j + cycle <= fin))
-    return np.array(res, dtype=bool)
+    return np.array([_decalage(mmjj) + cycle <= fin for mmjj in dates], dtype=bool)
 
 
 def taux_par_date(pluie, cycle, annees=None, dates=None):

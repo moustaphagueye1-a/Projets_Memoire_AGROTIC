@@ -2,7 +2,7 @@ import ChoixVariete, { MaVariete } from './ChoixVariete.jsx'
 import Parcelle from './Parcelle.jsx'
 import { Carte, ETATS, Pluies, fr, jourMois } from './Cartes.jsx'
 import { Appel } from './Widgets.jsx'
-import { useVarietesAdaptees } from '../lib/adaptation.js'
+import { jourMoisTexte, useVarietesAdaptees } from '../lib/adaptation.js'
 import { choisirVariete, useExploitation } from '../lib/exploitation.js'
 
 // Pluie des derniers jours comparée au seuil de la règle (ex. 20 mm en 3 jours)
@@ -10,7 +10,7 @@ function CumulRecent({ pluvio, regle }) {
   const n = regle.jours_cumul
   const cumul = pluvio.pluies.slice(-n).reduce((somme, p) => somme + p.mm, 0)
   const part = Math.min(100, (cumul / regle.cumul_mm) * 100)
-  const atteint = cumul >= regle.cumul_mm
+  const atteint = cumul > regle.cumul_mm
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2 text-sm">
@@ -38,11 +38,21 @@ function CumulRecent({ pluvio, regle }) {
 
 // Fonction « Semis » : elle appelle la fonction de Django (état de la saison) et la pluviométrie
 // (voir catalogue.js), et affiche les deux dans sa propre partie.
-function ConditionsSemis({ position }) {
+const CONSEILS = {
+  attendre: ETATS.attente,
+  faux_depart: ETATS.faux_depart,
+  ideale: { badge: 'Date idéale', classe: ETATS.semis_possible.classe },
+  tolerable: ETATS.semis_possible,
+  trop_tard: { badge: 'Variété plus courte', classe: ETATS.attente.classe },
+}
+
+function ConditionsSemis({ position, cycle }) {
+  const params = cycle ? { cycle, cle: `c${cycle}` } : undefined
   return (
-    <Appel genre="fonction" nom="semis" position={position} titre="Conditions de semis">
+    <Appel genre="fonction" nom="semis" position={position} params={params} titre="Conditions de semis">
       {(semis) => {
-        const etat = ETATS[semis.etat] || ETATS.attente
+        const conseil = semis.conseil
+        const etat = (conseil && CONSEILS[conseil.code]) || ETATS[semis.etat] || ETATS.attente
         const regle = semis.regle
         return (
           <section
@@ -54,7 +64,18 @@ function ConditionsSemis({ position }) {
               <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${etat.classe}`}>{etat.badge}</span>
             </div>
 
-            <p className="text-sm">{semis.message}</p>
+            <p className="text-sm">{conseil ? conseil.message : semis.message}</p>
+            {conseil?.score != null && (
+              <p className="text-sm">
+                Score d’aujourd’hui : <strong>{fr(conseil.score)} %</strong> des années passées, un cycle de {conseil.cycle}{' '}
+                jours avait le temps de finir.
+              </p>
+            )}
+            {conseil?.dernier_semis && (
+              <p className="text-sm text-on-surface-variant">
+                Dernier semis conseillé : {jourMoisTexte(conseil.dernier_semis)}.
+              </p>
+            )}
             {semis.debut && (
               <p className="text-sm text-on-surface-variant">Pluie utile du {jourMois(semis.debut)}.</p>
             )}
@@ -76,7 +97,7 @@ function ConditionsSemis({ position }) {
 
             {regle && (
               <p className="text-xs text-on-surface-variant pt-3 border-t border-outline-variant">
-                Règle {semis.profil?.toUpperCase()} : le début de saison est retenu quand il tombe au moins{' '}
+                Règle {semis.profil?.toUpperCase()} : le début de saison est retenu quand il tombe plus de{' '}
                 {regle.cumul_mm} mm en {regle.jours_cumul} jours, sans séquence sèche de {regle.sequence_seche} jours
                 dans les {regle.fenetre_jours} jours suivants (un jour est sec sous {regle.jour_sec_mm} mm).
                 Calibrée sur Kaolack : indicative ailleurs.
@@ -105,7 +126,7 @@ export default function SectionSemis({ position, maPosition, onPhase }) {
 
   return (
     <>
-      <ConditionsSemis position={position} />
+      <ConditionsSemis position={position} cycle={campagne ? undefined : variete?.cycle_max} />
       {variete ? (
         <MaVariete v={variete} onChanger={campagne ? undefined : () => choisirVariete(null)} />
       ) : (
