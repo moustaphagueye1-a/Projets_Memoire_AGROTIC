@@ -27,7 +27,7 @@ export function construireAlertes({ meteo, pluviometrie }, { semis }) {
       liste.push({
         niveau: 'warning',
         icone: 'sunny',
-        titre: `Pause sèche de ${pluviometrie.jours_secs} jours`,
+        titre: `Pause sèche ${pluviometrie.jours_secs_incomplets ? 'd’au moins' : 'de'} ${pluviometrie.jours_secs} jours`,
         texte: 'Attendez la prochaine pluie utile avant de semer.',
       })
     }

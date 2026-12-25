@@ -139,7 +139,8 @@ export function Semis({ alerte }) {
 // ------------------------------------------------------------------ situation agricole
 
 export function Situation({ pluvio, semis }) {
-  const secs = !pluvio?.ok ? '—' : pluvio.jours_secs >= pluvio.fenetre_jours ? `${pluvio.fenetre_jours}+` : pluvio.jours_secs
+  const secs = !pluvio?.ok || (pluvio.jours_secs_incomplets && !pluvio.jours_secs) ? '—'
+    : pluvio.jours_secs_incomplets || pluvio.jours_secs >= pluvio.fenetre_jours ? `${pluvio.jours_secs}+` : pluvio.jours_secs
   const hivernage = !semis?.ok ? '—' : semis.etat === 'hors_saison' ? 'Hors saison' : 'Suivi actif'
   return (
     <section aria-label="Situation agricole" className="flex flex-col gap-2">
@@ -158,7 +159,7 @@ export function Situation({ pluvio, semis }) {
 export function Pluies({ pluvio }) {
   if (!pluvio?.ok) return null
   const { pluies } = pluvio
-  const max = Math.max(10, ...pluies.map((p) => p.mm))
+  const max = Math.max(10, ...pluies.map((p) => p.mm ?? 0))
   return (
     <Carte titre="Pluies des 15 derniers jours" droite={`Max ${fr(max)} mm`}>
       <div
@@ -185,7 +186,7 @@ export function Pluies({ pluvio }) {
         ))}
       </div>
       <p className="text-xs text-on-surface-variant">
-        Total sur 14 jours : {fr(pluvio.pluie_14j)} mm. La barre foncée est aujourd’hui.
+        Total sur 14 jours : {fr(pluvio.pluie_14j)} mm{pluvio.jours_manquants > 0 && ` (${pluvio.jours_manquants} jour(s) manquant(s))`}. La barre foncée est aujourd’hui.
       </p>
     </Carte>
   )

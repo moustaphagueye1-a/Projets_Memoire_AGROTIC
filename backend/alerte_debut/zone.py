@@ -70,17 +70,22 @@ def _meteo(lat, lon):
     def val(cle, k, chiffres=1):
         return _n(daily[cle][k], chiffres)
 
-    pluies = [{"date": jours[k], "mm": val("precipitation_sum", k) or 0.0}
+    pluies = [{"date": jours[k], "mm": val("precipitation_sum", k)}
               for k in range(max(0, i - 14), i + 1)]
     passe = [p["mm"] for p in pluies[:-1]]
 
-    jours_secs = 0
+    connus = [mm for mm in passe if mm is not None]
+
+    jours_secs, secs_incomplets = 0, False
     for mm in reversed(passe):
+        if mm is None:  # jour inconnu : on ne sait pas s'il a été sec
+            secs_incomplets = True
+            break
         if mm >= JOUR_SEC_MM:
             break
         jours_secs += 1
 
-    previsions = [{"date": jours[k], "mm": val("precipitation_sum", k) or 0.0,
+    previsions = [{"date": jours[k], "mm": val("precipitation_sum", k),
                    "proba": val("precipitation_probability_max", k, 0),
                    "tmax": val("temperature_2m_max", k, 0),
                    "tmin": val("temperature_2m_min", k, 0),
@@ -95,8 +100,10 @@ def _meteo(lat, lon):
             "tmax": val("temperature_2m_max", i, 0),
             "tmin": val("temperature_2m_min", i, 0),
             "pluie_jour": pluies[-1]["mm"],
-            "pluie_14j": round(sum(passe), 1),
+            "pluie_14j": round(sum(connus), 1) if connus else None,
+            "jours_manquants": len(passe) - len(connus),
             "jours_secs": jours_secs,
+            "jours_secs_incomplets": secs_incomplets,
             "fenetre_jours": len(passe),
             "pluies": pluies,
             "previsions": previsions}
@@ -486,7 +493,7 @@ def _conditions(lat, lon):
 def _pluviometrie(lat, lon):
     """Pluviométrie : pluies observées sur 15 jours, cumul et jours secs d'affilée."""
     m = _open_meteo(lat, lon)
-    return {k: m[k] for k in ("ok", "pluie_jour", "pluie_14j", "jours_secs", "fenetre_jours", "pluies")}
+    return {k: m[k] for k in ("ok", "pluie_jour", "pluie_14j", "jours_manquants", "jours_secs", "jours_secs_incomplets", "fenetre_jours", "pluies")}
 
 
 # Données générales : (producteur, durée de cache en secondes)

@@ -8,13 +8,15 @@ import { choisirVariete, useExploitation } from '../lib/exploitation.js'
 // Pluie des derniers jours comparée au seuil de la règle (ex. 20 mm en 3 jours)
 function CumulRecent({ pluvio, regle }) {
   const n = regle.jours_cumul
-  const cumul = pluvio.pluies.slice(-n).reduce((somme, p) => somme + p.mm, 0)
+  const recents = pluvio.pluies.slice(-n)
+  const manquants = recents.filter((p) => p.mm == null).length
+  const cumul = manquants === recents.length ? null : recents.reduce((somme, p) => somme + (p.mm ?? 0), 0)
   const part = Math.min(100, (cumul / regle.cumul_mm) * 100)
   const atteint = cumul > regle.cumul_mm
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span>Pluie des {n} derniers jours</span>
+        <span>Pluie des {n} derniers jours{manquants > 0 && ` (${manquants} manquant(s))`}</span>
         <span className="font-semibold tabular-nums">
           {fr(cumul)} mm <span className="font-normal text-on-surface-variant">sur {regle.cumul_mm} mm</span>
         </span>
