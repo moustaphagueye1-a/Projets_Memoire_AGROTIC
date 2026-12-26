@@ -110,12 +110,17 @@ class MaisDeBoutEnBout(TestCase):
         self.assertEqual(r.data["periode_sensible"], [36, 61])
         self.assertLessEqual(r.data["situation"]["racines_m"], 1.0)
 
-    def test_recolte_du_mais_pas_encore_disponible(self):
+    def test_recolte_du_mais_utilise_la_regle_des_cereales(self):
+        from unittest.mock import patch
+        from alerte_recolte import views
         idc = self.creer()
-        r = self.client.get(f"/api/recolte/?campagne={idc}")
+        reponses = {"pluviometrie": {"ok": True, "pluie_jour": 0.0}, "meteo": {"ok": True, "previsions": []}}
+        with patch.object(views, "appeler", side_effect=lambda n, lat, lon: reponses[n]), \
+             patch.object(views.RecolteView, "_wrsi", return_value=None):
+            r = self.client.get(f"/api/recolte/?campagne={idc}")
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertFalse(r.data["ok"])
-        self.assertIn("maïs", r.data["erreur"])
+        self.assertTrue(r.data["ok"], r.data)
+        self.assertIn("statut", r.data)
         self.assertNotIn("gousse", str(r.data).lower())  # aucune règle de l'arachide reprise
 
 

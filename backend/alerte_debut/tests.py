@@ -83,3 +83,17 @@ class TestVueConseil(SimpleTestCase):
     def test_pas_de_conseil_loin_de_kaolack_ou_sans_cycle(self):
         self.assertNotIn("conseil", self.appeler("?lat=12.58&lon=-16.27&cycle=90"))
         self.assertNotIn("conseil", self.appeler("?lat=14.15&lon=-16.07"))
+
+
+class JoursManquantsTest(SimpleTestCase):
+    """Un jour sans donnée n'est ni un jour sec ni un jour pluvieux."""
+
+    def test_saison_non_confirmee_s_il_manque_des_donnees(self):
+        valeurs = [25.0] + [5.0] * 35
+        complet = pd.Series(valeurs, index=pd.date_range("2026-07-01", periods=len(valeurs)))
+        troue = complet.drop(complet.index[5:8])
+        self.assertEqual(evaluer(complet)["etat"], "saison_confirmee")
+        r = evaluer(troue)
+        self.assertEqual(r["etat"], "semis_possible")
+        self.assertEqual(r["jours_manquants"], 3)
+        self.assertIn("manquent", r["message"])

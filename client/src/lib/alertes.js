@@ -6,14 +6,18 @@ export function construireAlertes({ meteo, pluviometrie }, { semis }) {
   const liste = []
 
   if (semis?.ok) {
+    // conseil : présent quand le cycle de la variété est connu et que la zone est couverte par l'étude
+    const conseil = semis.conseil
+    const score = conseil?.score != null ? ` Score : ${fr(conseil.score)} % (cycle de ${conseil.cycle} jours).` : ''
     if (semis.etat === 'faux_depart') {
-      liste.push({ niveau: 'warning', icone: 'warning', titre: 'Faux départ détecté', texte: semis.message })
+      liste.push({ niveau: 'warning', icone: 'warning', titre: 'Faux départ détecté', texte: conseil?.message || semis.message })
     } else if (semis.etat === 'semis_possible' || semis.etat === 'saison_confirmee') {
+      const pluie = semis.debut ? `Pluie utile du ${jourMois(semis.debut)}.` : ''
       liste.push({
-        niveau: 'success',
+        niveau: conseil?.code === 'trop_tard' ? 'warning' : 'success',
         icone: 'grass',
-        titre: semis.message,
-        texte: semis.debut ? `Pluie utile du ${jourMois(semis.debut)}.` : '',
+        titre: conseil?.message || semis.message,
+        texte: pluie + score,
       })
     }
   }

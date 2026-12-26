@@ -96,7 +96,8 @@ class FonctionView(AppelView):
         if nom == "semis" and cycle.isdigit() and reponse.status_code == 200 and reponse.data.get("ok"):
             lat, lon = _position(request)
             if distance_km(lat, lon, KAOLACK["lat"], KAOLACK["lon"]) <= RAYON_ETUDE_KM:
-                conseil = conseiller(reponse.data["etat"], int(cycle), date.today().strftime("%m-%d"))
+                conseil = conseiller(reponse.data["etat"], int(cycle), date.today().strftime("%m-%d"),
+                                    jours_manquants=reponse.data.get("jours_manquants", 0))
                 if conseil:
                     reponse.data = {**reponse.data, "conseil": conseil}
         return reponse

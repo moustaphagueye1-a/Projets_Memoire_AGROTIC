@@ -18,7 +18,7 @@ def etude():
     return json.loads(FICHIER.read_text(encoding="utf-8"))
 
 
-def conseiller(etat, cycle, jour, modele=None):
+def conseiller(etat, cycle, jour, modele=None, jours_manquants=0):
     """etat : état renvoyé par evaluer() ; cycle : jours ; jour : "MM-JJ" du semis envisagé.
 
     Retourne None hors saison ou si le cycle n'est pas dans l'étude."""
@@ -40,4 +40,7 @@ def conseiller(etat, cycle, jour, modele=None):
         return {**res, "score": score, "code": "trop_tard",
                 "message": f"Il est trop tard pour un cycle de {cycle} jours : choisissez une variété plus courte."}
     texte = "Semez : date idéale." if classe == "ideale" else "Vous pouvez semer."
-    return {**res, "score": score, "code": classe, "message": texte + SUITE[etat]}
+    suite = SUITE[etat]
+    if etat == "semis_possible" and jours_manquants:
+        suite = " À confirmer : des données de pluie manquent, vérifiez au champ."
+    return {**res, "score": score, "code": classe, "message": texte + suite}

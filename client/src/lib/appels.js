@@ -60,7 +60,8 @@ export function useAppel(genre, nom, position, params) {
 
 // Une fonction appelle elle-même ses données, d'après sa déclaration dans le catalogue.
 // Chaque composant utilise toujours le même nom de fonction : le nombre d'appels reste fixe.
-export function useBesoins(nom, position) {
+// paramsFonction : paramètres facultatifs des fonctions (ex. cycle de la variété pour le conseil de semis)
+export function useBesoins(nom, position, paramsFonction) {
   const besoin = FONCTIONS[nom]
   const donnees = {}
   const fonctions = {}
@@ -71,7 +72,7 @@ export function useBesoins(nom, position) {
     chargement ||= r.chargement
   }
   for (const f of besoin.fonctions) {
-    const r = useAppel('fonction', f, position) // eslint-disable-line react-hooks/rules-of-hooks
+    const r = useAppel('fonction', f, position, paramsFonction) // eslint-disable-line react-hooks/rules-of-hooks
     fonctions[f] = r.valeur
     chargement ||= r.chargement
   }

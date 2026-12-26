@@ -5,7 +5,7 @@ import Navigation from '../components/Navigation.jsx'
 import { usePosition } from '../lib/usePosition.js'
 import { useBesoins } from '../lib/appels.js'
 import { construireAlertes } from '../lib/alertes.js'
-import { useExploitation, useLieu } from '../lib/exploitation.js'
+import { useExploitation, useLieu, useVarietes } from '../lib/exploitation.js'
 import Delimitation from './Delimitation.jsx'
 import Accueil from './Accueil.jsx'
 import Analyses from './Analyses.jsx'
@@ -24,7 +24,10 @@ export default function Application({ user, onLogout }) {
   const [trace, setTrace] = useState(null) // { parcelle } quand on modifie un contour
   const [plusTard, setPlusTard] = useState(false)
   // La fonction « alertes » appelle météo, pluviométrie et semis, et seulement ceux-là
-  const besoins = useBesoins('alertes', point)
+  // Sans campagne en cours, la variété choisie donne le cycle : l'alerte de semis porte alors le conseil et le score
+  const { liste: varietes } = useVarietes()
+  const cycle = ex.campagne ? undefined : varietes.find((v) => v.id === ex.varieteChoisie)?.cycle_max
+  const besoins = useBesoins('alertes', point, cycle ? { cycle, cle: `c${cycle}` } : undefined)
 
   function aller(cible, etape) {
     setOnglet(cible)
