@@ -81,7 +81,7 @@ function Contenu({ r, campagne }) {
     <>
       <section aria-label="Récolte" className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-headline text-[15px] font-semibold">Récolte · {r.culture === 'mil' ? 'mil' : 'arachide'}</h2>
+          <h2 className="font-headline text-[15px] font-semibold">Récolte · {nomCulture(r.culture).toLowerCase()}</h2>
           <span className={`px-2 py-0.5 rounded-md text-xs font-semibold text-right ${etat.classe}`}>{etat.texte}</span>
         </div>
         <p className="text-sm">{apercu}</p>
@@ -108,7 +108,7 @@ function Contenu({ r, campagne }) {
             <button onClick={() => terminerCampagne()} className="self-start min-h-11 px-4 rounded-xl bg-primary text-on-primary text-sm font-semibold">
               Oui, terminer la campagne
             </button>
-            <p className="text-xs text-on-surface-variant">{r.culture === 'mil' ? 'Sinon, coupez sans attendre un jour sans pluie.' : 'Sinon, arrachez sans attendre et triez les gousses abîmées.'}</p>
+            <p className="text-xs text-on-surface-variant">{r.culture !== 'arachide' ? 'Sinon, coupez au prochain jour sans pluie.' : 'Sinon, arrachez sans attendre et triez les gousses abîmées.'}</p>
           </div>
         )}
         {montrerTest && (
@@ -125,6 +125,10 @@ function Contenu({ r, campagne }) {
           <p className="text-xs text-on-surface-variant pt-3 border-t border-outline-variant">
             Règle : on commence à vérifier le grain au cycle minimum de la variété (catalogue officiel). Quand le grain est dur, le mil
             sèche sur pied 15 à 30 jours (FAO), puis on coupe un jour sans pluie et les épis sèchent 7 à 15 jours.
+          </p>
+        ) : r.culture !== 'arachide' ? (
+          <p className="text-xs text-on-surface-variant pt-3 border-t border-outline-variant">
+            Règle : à partir de la fin du cycle, on vérifie les signes de maturité (FAO), puis on récolte un jour sans pluie.
           </p>
         ) : (
         <p className="text-xs text-on-surface-variant pt-3 border-t border-outline-variant">
@@ -196,11 +200,13 @@ export function PluieSechage({ position }) {
   if (!campagne || !valeur?.ok || valeur.statut === 'campagne_terminee') return null
   const regle = valeur.regle
   return (
-    <Carte titre={`Pluie des ${regle.sechage_jours} prochains jours`} droite="pour le séchage">
+    <Carte titre={regle.sechage_jours > 1 ? `Pluie des ${regle.sechage_jours} prochains jours` : 'Pluie du jour'} droite="pour le séchage">
       <Bandeau position={position} regle={regle} />
       <p className="text-xs text-on-surface-variant">
-        Un jour compte comme pluvieux à partir de {fr(regle.pluie_jour_mm, 0)} mm. Pour arracher, il faut {regle.sechage_jours} jours sans
-        pluie : les gousses sèchent au champ après l’arrachage.
+        Un jour compte comme pluvieux à partir de {fr(regle.pluie_jour_mm, 0)} mm.{' '}
+        {valeur.culture === 'arachide'
+          ? `Pour arracher, il faut ${regle.sechage_jours} jours sans pluie : les gousses sèchent au champ après l’arrachage.`
+          : 'On coupe un jour sans pluie.'}
       </p>
     </Carte>
   )
@@ -248,7 +254,7 @@ export function BilanEau({ position }) {
           <p className="text-sm">
             {eau.suffisante
               ? 'La culture a reçu assez d’eau pendant le cycle.'
-              : valeur.culture === 'mil'
+              : valeur.culture !== 'arachide'
                 ? `La culture a manqué d’eau (indice inférieur à ${fr(seuil, 2)}) : le rendement risque d’être réduit.`
                 : `La culture a manqué d’eau (indice inférieur à ${fr(seuil, 2)}) : ne tardez pas à récolter, le risque d’aflatoxine augmente.`}
           </p>

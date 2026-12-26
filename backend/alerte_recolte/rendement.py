@@ -12,6 +12,7 @@ Non calibré pour le Sénégal : indication seulement.
 KY = {"arachide": 0.70, "mais": 1.25, "sorgho": 0.90}  # cycle entier
 
 # Choix de décision, sans source, à valider : bornes des classes de perte estimée.
+SEUIL_NUL = 0.05
 SEUIL_MOYEN = 0.10
 SEUIL_FORT = 0.25
 
@@ -31,14 +32,20 @@ def bilan_rendement(culture, wrsi, cycle_termine):
     if ky is None or wrsi is None or not cycle_termine:
         return None
     perte = round(ky * (1 - wrsi), 4)
+    if perte < SEUIL_NUL:
+        return {"classe": "nul",
+                "message": "Eau suffisante : pas d'effet notable du manque d'eau sur le rendement. "
+                           "Indication seulement, basée sur l'eau."}
     classe = "faible" if perte < SEUIL_MOYEN else "moyen" if perte <= SEUIL_FORT else "fort"
     return {"classe": classe,
             "message": f"Manque d'eau : effet probablement {classe} sur le rendement. "
                        "Indication seulement, basée sur l'eau."}
 
 
-def message_alerte(culture, alerte):
+def message_alerte(culture, alerte, sans_stress=False):
     """Message de l'alerte de pause sèche, complété si le manque d'eau touche un stade sensible."""
+    if sans_stress and alerte["etat"] == "aucune":
+        return f"{alerte['message']} Pas de manque d'eau jusqu'ici."
     ajout = ALERTES.get(culture)
     if ajout and alerte["etat"] in ("alerte", "attention") and alerte["periode_sensible"]:
         base = alerte["message"].replace(" La plante est en période sensible.", "")

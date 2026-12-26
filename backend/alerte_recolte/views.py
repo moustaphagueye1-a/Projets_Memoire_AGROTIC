@@ -12,12 +12,11 @@ from pauses_seches import suivi
 
 from .config import CYCLE_MAX_JOURS, CYCLE_MIN_JOURS
 from .regles import evaluer_recolte
+from .regles_cereales import CEREALES, evaluer_recolte_cereale
 from .rendement import bilan_rendement
 from .regles_mil import evaluer_recolte_mil
 
 log = logging.getLogger(__name__)
-
-SANS_REGLE_RECOLTE = {"mais": "maïs", "sorgho": "sorgho"}
 
 
 def _position(request):
@@ -67,9 +66,6 @@ class RecolteView(APIView):
             return Response({"detail": f"Date de semis dans le futur ou cycle hors limites "
                                        f"({CYCLE_MIN_JOURS} à {CYCLE_MAX_JOURS} jours)."},
                             status=status.HTTP_400_BAD_REQUEST)
-        if culture in SANS_REGLE_RECOLTE:
-            # Aucune règle de récolte sourcée pour le maïs ni le sorgho : on ne reprend pas celle de l'arachide.
-            return Response({"ok": False, "erreur": f"L'alerte de récolte du {SANS_REGLE_RECOLTE[culture]} n'est pas encore disponible."})
         pluvio = appeler("pluviometrie", *position)
         meteo = appeler("meteo", *position)
         if not (pluvio.get("ok") and meteo.get("ok")):
@@ -78,6 +74,8 @@ class RecolteView(APIView):
         if culture == "mil":
             resultat = evaluer_recolte_mil(semis, min(campagne.variete.cycle_min, cycle), cycle,
                                            pluvio["pluie_jour"], wrsi=wrsi)
+        elif culture in CEREALES:
+            resultat = evaluer_recolte_cereale(culture, semis, cycle, pluvio["pluie_jour"], wrsi=wrsi)
         else:
             resultat = evaluer_recolte(semis, cycle, pluvio["pluie_jour"], meteo["previsions"], wrsi=wrsi)
         rendement = bilan_rendement(culture, wrsi, date.today() >= semis + timedelta(days=cycle))

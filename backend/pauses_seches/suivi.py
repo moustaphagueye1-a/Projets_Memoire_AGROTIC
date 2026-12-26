@@ -113,7 +113,8 @@ def suivre(lat, lon, variete, semis, aujourdhui, contour=None):
         raise Indisponible("La pluie ou l'ET0 de la saison sont incomplètes. Réessayez plus tard.")
 
     alerte = pauses.evaluer_alerte(jours, aujourdhui, semis, cycle, params, periode)
-    alerte["message"] = message_alerte(code, alerte)
+    sans_stress = all(x.ks >= 1 for x in jours if x.jas >= 0 and x.date <= aujourdhui)
+    alerte["message"] = message_alerte(code, alerte, sans_stress)
     indice = pauses.wrsi(jours, semis, cycle, aujourdhui)
     situation = None
     if aujourdhui <= recolte:

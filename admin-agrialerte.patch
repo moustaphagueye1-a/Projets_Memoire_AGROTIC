@@ -1,0 +1,433 @@
+diff --git a/backend/accounts/admin.py b/backend/accounts/admin.py
+index 1db9581..13fd5bf 100644
+--- a/backend/accounts/admin.py
++++ b/backend/accounts/admin.py
+@@ -1,11 +1,13 @@
+ from django.contrib import admin
++
+ from .models import Utilisateur
+ 
+ 
+ @admin.register(Utilisateur)
+ class UtilisateurAdmin(admin.ModelAdmin):
+-    list_display = ("email", "nom", "prenom", "telephone", "is_staff", "date_inscription")
++    list_display = ("email", "nom", "prenom", "telephone", "is_active", "is_staff", "date_inscription")
+     search_fields = ("email", "nom", "prenom", "telephone")
+     list_filter = ("is_staff", "is_active")
++    date_hierarchy = "date_inscription"
+     readonly_fields = ("date_inscription",)
+-    exclude = ("password",)
+\ No newline at end of file
++    exclude = ("password",)
+diff --git a/backend/config/settings.py b/backend/config/settings.py
+index f6a9523..1432d5b 100644
+--- a/backend/config/settings.py
++++ b/backend/config/settings.py
+@@ -145,7 +145,7 @@ ROOT_URLCONF = 'config.urls'
+ TEMPLATES = [
+     {
+         'BACKEND': 'django.template.backends.django.DjangoTemplates',
+-        'DIRS': [],
++        'DIRS': [BASE_DIR / 'templates'],
+         'APP_DIRS': True,
+         'OPTIONS': {
+             'context_processors': [
+@@ -210,6 +210,7 @@ USE_TZ = True
+ # https://docs.djangoproject.com/en/5.2/howto/static-files/
+ 
+ STATIC_URL = 'static/'
++STATICFILES_DIRS = [BASE_DIR / 'static']  # thème de l'admin (static/admin_agrialerte)
+ 
+ # Default primary key field type
+ # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
+diff --git a/backend/config/urls.py b/backend/config/urls.py
+index 526343d..83bd6ef 100644
+--- a/backend/config/urls.py
++++ b/backend/config/urls.py
+@@ -8,6 +8,10 @@ from alerte_debut.views import FenetreSemisView
+ 
+ 
+ 
++admin.site.site_header = "AGRI-ALERTE"
++admin.site.site_title = "AGRI-ALERTE"
++admin.site.index_title = "Administration du système d'alerte"
++
+ urlpatterns = [
+     path('admin/', admin.site.urls),
+     path('api/auth/', include('dj_rest_auth.urls')),
+diff --git a/backend/exploitation/admin.py b/backend/exploitation/admin.py
+index a524bd0..336c6f4 100644
+--- a/backend/exploitation/admin.py
++++ b/backend/exploitation/admin.py
+@@ -1,11 +1,21 @@
+ from django.contrib import admin
++from django.utils.html import format_html
+ 
+ from .models import Alerte, Campagne, Culture, Parcelle, Variete
+ 
++# Pastilles de couleur : les classes sont définies dans static/admin_agrialerte/agrialerte.css
++NIVEAUX = {"info": "info", "attention": "attention", "alerte": "alerte"}
++STATUTS = {"en_cours": "info", "terminee": "neutre"}
++
++
++def pastille(texte, style):
++    return format_html('<span class="pastille pastille--{}">{}</span>', style, texte)
++
+ 
+ @admin.register(Culture)
+ class CultureAdmin(admin.ModelAdmin):
+     list_display = ("nom", "code")
++    search_fields = ("nom", "code")
+ 
+ 
+ @admin.register(Variete)
+@@ -13,21 +23,54 @@ class VarieteAdmin(admin.ModelAdmin):
+     list_display = ("nom", "culture", "cycle_min", "cycle_max", "resistance_secheresse")
+     list_filter = ("culture", "resistance_secheresse")
+     search_fields = ("nom", "zones")
++    list_select_related = ("culture",)
++    ordering = ("culture", "nom")
+ 
+ 
+ @admin.register(Parcelle)
+ class ParcelleAdmin(admin.ModelAdmin):
+-    list_display = ("nom", "utilisateur", "latitude", "longitude", "reserve_utile_mm_m", "curve_number")
+-    search_fields = ("nom", "utilisateur__email")
++    list_display = ("nom", "utilisateur", "latitude", "longitude", "surface_ha",
++                    "reserve_utile_mm_m", "curve_number", "date_creation")
++    search_fields = ("nom", "utilisateur__email", "utilisateur__nom")
++    list_select_related = ("utilisateur",)
++    date_hierarchy = "date_creation"
++    readonly_fields = ("date_creation", "surface_ha", "perimetre_m")
++    fieldsets = (
++        ("Propriétaire", {"fields": ("utilisateur", "nom")}),
++        ("Position", {"fields": ("latitude", "longitude")}),
++        ("Sol et ruissellement", {"fields": ("reserve_utile_mm_m", "source_sol",
++                                             "curve_number", "source_cn")}),
++        ("Contour satellite", {"fields": ("surface_ha", "perimetre_m", "contour"),
++                               "classes": ("collapse",)}),
++        ("Suivi", {"fields": ("date_creation",)}),
++    )
+ 
+ 
+ @admin.register(Campagne)
+ class CampagneAdmin(admin.ModelAdmin):
+-    list_display = ("parcelle", "variete", "annee", "date_semis", "cycle_jours", "statut", "wrsi_final")
++    list_display = ("parcelle", "variete", "annee", "date_semis", "cycle_jours",
++                    "statut_colore", "wrsi_final")
+     list_filter = ("statut", "annee", "variete__culture")
++    search_fields = ("parcelle__nom", "parcelle__utilisateur__email", "variete__nom")
++    list_select_related = ("parcelle", "variete")
++    date_hierarchy = "date_semis"
++    readonly_fields = ("annee",)
++
++    @admin.display(description="Statut", ordering="statut")
++    def statut_colore(self, obj):
++        return pastille(obj.get_statut_display(), STATUTS.get(obj.statut, "neutre"))
+ 
+ 
+ @admin.register(Alerte)
+ class AlerteAdmin(admin.ModelAdmin):
+-    list_display = ("date_alerte", "type", "niveau", "parcelle", "lue")
+-    list_filter = ("type", "niveau", "lue")
+\ No newline at end of file
++    list_display = ("date_alerte", "type", "niveau_colore", "parcelle", "lue")
++    list_filter = ("type", "niveau", "lue")
++    search_fields = ("message", "parcelle__nom", "parcelle__utilisateur__email")
++    list_select_related = ("parcelle",)
++    list_editable = ("lue",)
++    date_hierarchy = "date_alerte"
++    readonly_fields = ("date_creation",)
++
++    @admin.display(description="Niveau", ordering="niveau")
++    def niveau_colore(self, obj):
++        return pastille(obj.get_niveau_display(), NIVEAUX.get(obj.niveau, "neutre"))
+diff --git a/backend/static/admin_agrialerte/agrialerte.css b/backend/static/admin_agrialerte/agrialerte.css
+new file mode 100644
+index 0000000..fc1c977
+--- /dev/null
++++ b/backend/static/admin_agrialerte/agrialerte.css
+@@ -0,0 +1,251 @@
++/* Thème AGRI-ALERTE pour l'administration Django.
++   Reprend les couleurs et les polices de client/src/index.css (vert profond, fonds crème,
++   Plus Jakarta Sans pour les titres, DM Sans pour le texte). Le site n'a pas de mode sombre :
++   l'admin reste donc clair, quelle que soit la préférence du système. */
++
++:root,
++html[data-theme="light"],
++html[data-theme="dark"] {
++  color-scheme: light;
++
++  --primary: #14532D;
++  --secondary: #1B6B3A;
++  --accent: #16A34A;
++  --primary-fg: #FFFFFF;
++
++  --body-fg: #17211B;
++  --body-bg: #F8FAF7;
++  --body-quiet-color: #647067;
++  --body-loud-color: #14532D;
++
++  --header-color: #DCFCE7;
++  --header-branding-color: #FFFFFF;
++  --header-bg: #14532D;
++  --header-link-color: #FFFFFF;
++
++  --breadcrumbs-fg: #DCFCE7;
++  --breadcrumbs-link-fg: #FFFFFF;
++  --breadcrumbs-bg: #1B6B3A;
++
++  --link-fg: #006E2D;
++  --link-hover-color: #14532D;
++  --link-selected-fg: #14532D;
++
++  --hairline-color: #DCE5DA;
++  --border-color: #DCE5DA;
++
++  --error-fg: #DC2626;
++  --message-success-bg: #DCFCE7;
++  --message-warning-bg: #FFEFD3;
++  --message-error-bg: #FFDAD6;
++
++  --darkest-bg: #14532D;
++  --darker-bg: #1B6B3A;
++  --selected-bg: #DCFCE7;
++  --selected-row: #F1F5EF;
++
++  --button-fg: #FFFFFF;
++  --button-bg: #14532D;
++  --button-hover-bg: #1B6B3A;
++  --default-button-bg: #16A34A;
++  --default-button-hover-bg: #14532D;
++  --close-button-bg: #647067;
++  --close-button-hover-bg: #17211B;
++  --delete-button-bg: #DC2626;
++  --delete-button-hover-bg: #93000B;
++
++  --object-tools-fg: #FFFFFF;
++  --object-tools-bg: #16A34A;
++  --object-tools-hover-bg: #14532D;
++
++  --font-family-primary: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
++  --radius: 12px;
++}
++
++body {
++  font-family: var(--font-family-primary);
++  -webkit-font-smoothing: antialiased;
++}
++
++h1, h2, h3, #site-name, .module caption, .module h2, .module h3 {
++  font-family: "Plus Jakarta Sans", var(--font-family-primary);
++}
++
++/* Le site n'a pas de mode sombre : on retire le sélecteur de thème de l'admin. */
++.theme-toggle, #theme-toggle { display: none !important; }
++
++/* ---- En-tête ---- */
++#header {
++  padding: 14px 32px;
++  box-shadow: 0 1px 0 rgba(0, 0, 0, .08);
++}
++#site-name a { display: inline-flex; align-items: center; gap: 10px; }
++#site-name .brand-text {
++  font-weight: 700;
++  font-size: 1.25rem;
++  letter-spacing: .04em;
++}
++.brand-icon { width: 28px; height: 28px; color: #86EFAC; flex: none; }
++#user-tools { font-size: .8125rem; letter-spacing: .02em; }
++#user-tools a { border-bottom: 0; opacity: .9; }
++#user-tools a:hover, #user-tools a:focus { opacity: 1; text-decoration: underline; }
++
++div.breadcrumbs { padding: 10px 32px; font-size: .8125rem; }
++
++/* ---- Contenu ---- */
++#content { padding: 24px 32px; }
++#content h1 { font-weight: 700; color: var(--primary); }
++
++.module, #changelist .paginator, .inline-group {
++  background: #FFFFFF;
++}
++.module {
++  border: 1px solid var(--hairline-color);
++  border-radius: var(--radius);
++  overflow: hidden;
++  box-shadow: 0 1px 2px rgba(20, 83, 45, .05);
++}
++.module h2, .module caption, .inline-group h2 {
++  background: var(--primary);
++  color: #FFFFFF;
++  font-size: .8125rem;
++  font-weight: 600;
++  letter-spacing: .06em;
++  text-transform: uppercase;
++  padding: 10px 14px;
++}
++.module h2 a, .module caption a { color: #FFFFFF; }
++.module h3 { color: var(--primary); }
++
++/* Tableau de bord : liste des applications */
++.dashboard .module table th, .dashboard .module table td { padding: 10px 14px; }
++.module td a.addlink, .module td a.changelink { font-weight: 500; }
++a.addlink, a.changelink, a.viewlink { background-position: left center; }
++#recent-actions-module { background: #FFFFFF; }
++#content-related .module { background: #FFFFFF; }
++
++/* Tableaux */
++table thead th {
++  background: var(--selected-row);
++  color: var(--body-quiet-color);
++  font-size: .75rem;
++  font-weight: 600;
++  letter-spacing: .05em;
++  text-transform: uppercase;
++  border-bottom: 1px solid var(--border-color);
++}
++thead th a:link, thead th a:visited { color: var(--body-quiet-color); }
++tr:nth-child(even) td, tr:nth-child(even) th { background: transparent; }
++tbody tr:hover td, tbody tr:hover th { background: var(--selected-row); }
++td, th { border-bottom: 1px solid var(--hairline-color); }
++
++/* ---- Formulaires ---- */
++fieldset.module { background: #FFFFFF; }
++.form-row { border-bottom: 1px solid var(--hairline-color); padding: 12px 14px; }
++label { font-weight: 500; color: var(--body-fg); }
++input[type=text], input[type=password], input[type=email], input[type=url],
++input[type=number], input[type=tel], input[type=date], input[type=time],
++textarea, select, .vTextField {
++  background: #FFFFFF;
++  border: 1px solid #C9D6CC;
++  border-radius: 10px;
++  padding: 8px 10px;
++  color: var(--body-fg);
++  font-family: var(--font-family-primary);
++}
++input[type=text]:focus, input[type=password]:focus, input[type=email]:focus,
++input[type=number]:focus, input[type=tel]:focus, input[type=date]:focus,
++textarea:focus, select:focus {
++  outline: 2px solid rgba(22, 163, 74, .35);
++  border-color: var(--accent);
++}
++.help, form .help { color: var(--body-quiet-color); }
++
++/* ---- Boutons ---- */
++.button, input[type=submit], input[type=button], .submit-row input, a.button {
++  border-radius: 999px;
++  padding: 9px 18px;
++  font-family: "Plus Jakarta Sans", var(--font-family-primary);
++  font-weight: 600;
++  letter-spacing: .01em;
++  transition: background-color .15s ease;
++}
++.submit-row { background: #FFFFFF; border: 1px solid var(--hairline-color); border-radius: var(--radius); }
++.submit-row a.deletelink { border-radius: 999px; padding: 9px 18px; }
++.object-tools a:link, .object-tools a:visited { border-radius: 999px; padding: 8px 16px; font-weight: 600; }
++.object-tools a.addlink, .object-tools a.viewsitelink, .object-tools a.historylink { padding-right: 34px; background-position: right 14px center; }
++
++/* ---- Liste : recherche, filtres, pagination ---- */
++#changelist-search input[type=text] { min-width: 260px; }
++#changelist-filter {
++  background: #FFFFFF;
++  border: 1px solid var(--hairline-color);
++  border-radius: var(--radius);
++  overflow: hidden;
++}
++#changelist-filter h2 { background: var(--secondary); }
++#changelist-filter li.selected a { color: var(--primary); font-weight: 600; }
++.paginator { border-radius: 0 0 var(--radius) var(--radius); }
++.paginator a:link, .paginator a:visited { background: var(--primary); border-radius: 8px; }
++.paginator a:hover { background: var(--secondary); }
++
++/* ---- Messages ---- */
++ul.messagelist li {
++  border-radius: 10px;
++  margin: 0 0 8px;
++  font-weight: 500;
++  color: var(--body-fg);
++}
++
++/* ---- Pastilles de statut (voir admin.py) ---- */
++.pastille {
++  display: inline-block;
++  padding: 2px 10px;
++  border-radius: 999px;
++  font-size: .75rem;
++  font-weight: 600;
++  white-space: nowrap;
++}
++.pastille--info      { background: #DCFCE7; color: #14532D; }
++.pastille--attention { background: #FFEFD3; color: #5A4300; }
++.pastille--alerte    { background: #FFDAD6; color: #93000B; }
++.pastille--neutre    { background: #EAF3E8; color: #647067; }
++
++/* ---- Page de connexion ---- */
++body.login {
++  background:
++    radial-gradient(900px 500px at 10% -10%, #DCFCE7 0%, transparent 60%),
++    radial-gradient(700px 400px at 110% 110%, #C5FFC8 0%, transparent 55%),
++    var(--body-bg);
++  min-height: 100vh;
++}
++.login #header {
++  background: transparent;
++  box-shadow: none;
++  justify-content: center;
++  padding: 36px 20px 8px;
++}
++.login #site-name .brand-text { color: var(--primary); font-size: 1.6rem; }
++.login #site-name .brand-icon { color: var(--accent); width: 36px; height: 36px; }
++.login #container {
++  background: #FFFFFF;
++  border: 1px solid var(--hairline-color);
++  border-radius: 20px;
++  box-shadow: 0 10px 30px rgba(20, 83, 45, .10);
++  width: min(26em, calc(100% - 32px));
++  overflow: hidden;
++}
++.login #content { padding: 28px 28px 24px; }
++.login .form-row { border: 0; padding: 0 0 14px; }
++.login .form-row label { display: block; margin-bottom: 6px; padding: 0; width: auto; }
++.login .form-row input { width: 100%; box-sizing: border-box; }
++.login .submit-row { border: 0; padding: 8px 0 0; background: transparent; text-align: center; }
++.login .submit-row input { width: 100%; background: var(--default-button-bg); }
++.login .submit-row input:hover { background: var(--default-button-hover-bg); }
++
++/* Petits écrans */
++@media (max-width: 767px) {
++  #header { padding: 12px 16px; }
++  #content { padding: 16px; }
++  div.breadcrumbs { padding: 10px 16px; }
++}
+diff --git a/backend/templates/admin/base_site.html b/backend/templates/admin/base_site.html
+new file mode 100644
+index 0000000..de17d97
+--- /dev/null
++++ b/backend/templates/admin/base_site.html
+@@ -0,0 +1,26 @@
++{% extends "admin/base.html" %}
++{% load static %}
++
++{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
++
++{% block extrahead %}
++{{ block.super }}
++<link rel="preconnect" href="https://fonts.googleapis.com">
++<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
++{% endblock %}
++
++{% block extrastyle %}
++{{ block.super }}
++<link rel="stylesheet" href="{% static 'admin_agrialerte/agrialerte.css' %}">
++{% endblock %}
++
++{% block branding %}
++<div id="site-name">
++  <a href="{% url 'admin:index' %}">
++    <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 22c-.55 0-1-.45-1-1v-6.1C7.3 14.5 5 11.6 5 8c0-.55.45-1 1-1 3.6 0 6.5 2.3 6.9 6h.1V9c0-3.9 2.7-7 6-7 .55 0 1 .45 1 1 0 3.9-2.7 7-6 7v11c0 .55-.45 1-1 1z"/></svg>
++    <span class="brand-text">{{ site_header|default:_('Django administration') }}</span>
++  </a>
++</div>
++{% endblock %}
++
++{% block nav-global %}{% endblock %}
