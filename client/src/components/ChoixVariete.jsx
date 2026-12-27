@@ -148,8 +148,9 @@ function ChoixCulture({ culture }) {
         {zone.nom ? <>Zone de votre parcelle : <strong>{zone.nom}</strong>.</> : 'Votre parcelle est loin des zones du catalogue.'}
       </p>
       <p className="text-xs text-on-surface-variant">
-        Pour chaque variété, le catalogue officiel dit si votre zone est citée. Le dernier semis conseillé vient de l’étude des pluies de Kaolack
-        {zone.etude_pluies ? ` (${zone.annees[0]} à ${zone.annees[1]})` : ' : elle ne vaut qu’à moins de 30 km de Kaolack, il n’est donc pas calculé ici'}.
+        Pour chaque variété, le catalogue officiel dit si votre zone est citée. Le dernier semis conseillé vient de l’étude des pluies
+        {zone.origine_pluies === 'parcelle' ? ' à l’endroit de votre parcelle' : ' de Kaolack'}
+        {zone.etude_pluies ? ` (${zone.annees[0]} à ${zone.annees[1]})` : ' : il n’est pas disponible pour cette position'}.
         Utilisez les filtres pour choisir.
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -226,7 +227,7 @@ export function MaVariete({ v, onChanger }) {
       </div>
       <p className="text-sm text-on-surface-variant">Résistance à la sécheresse : {v.resistance_libelle.toLowerCase()}.</p>
       {v.dernier_semis && (
-        <p className="text-sm">Dernier semis conseillé à Kaolack : <strong>{jourMoisTexte(v.dernier_semis)}</strong>.</p>
+        <p className="text-sm">Dernier semis conseillé : <strong>{jourMoisTexte(v.dernier_semis)}</strong>.</p>
       )}
     </Carte>
   )

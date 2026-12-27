@@ -8,14 +8,13 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .config import KAOLACK, SAISON
+from .config import SAISON
 from .conseil import conseiller
 from .fenetre import classer_date
+from .parcelle import modele_pour
 from .regles import evaluer
 from .sources import pluies_recentes
-from .zone import DONNEES, FONCTIONS, appeler, distance_km, donnees_zone, sol_parcelle
-
-RAYON_ETUDE_KM = 30  # le score vient de l'étude des pluies de Kaolack
+from .zone import DONNEES, FONCTIONS, appeler, donnees_zone, sol_parcelle
 
 
 class AlerteSemisView(APIView):
@@ -86,20 +85,21 @@ class DonneeView(AppelView):
 class FonctionView(AppelView):
     """GET /api/fonctions/<semis>/?lat=..&lon=.. : fonction, qui appelle elle-même ses données.
 
-    Pour le semis, ?cycle=<jours> ajoute le conseil et le score de la date du jour (près de Kaolack).
+    Pour le semis, ?cycle=<jours> ajoute le conseil et le score de la date du jour, calculés à la position demandée.
     """
     catalogue = FONCTIONS
 
     def get(self, request, nom):
         reponse = super().get(request, nom)
         cycle = request.query_params.get("cycle", "")
-        if nom == "semis" and cycle.isdigit() and reponse.status_code == 200 and reponse.data.get("ok"):
-            lat, lon = _position(request)
-            if distance_km(lat, lon, KAOLACK["lat"], KAOLACK["lon"]) <= RAYON_ETUDE_KM:
-                conseil = conseiller(reponse.data["etat"], int(cycle), date.today().strftime("%m-%d"),
-                                    jours_manquants=reponse.data.get("jours_manquants", 0))
+        if (nom == "semis" and cycle.isdigit() and reponse.status_code == 200 and reponse.data.get("ok")
+                and reponse.data["etat"] != "hors_saison"):
+            modele, origine = modele_pour(*_position(request))
+            if modele:
+                conseil = conseiller(reponse.data["etat"], int(cycle), date.today().strftime("%m-%d"), modele,
+                                     jours_manquants=reponse.data.get("jours_manquants", 0))
                 if conseil:
-                    reponse.data = {**reponse.data, "conseil": conseil}
+                    reponse.data = {**reponse.data, "conseil": {**conseil, "origine": origine}}
         return reponse
 
 

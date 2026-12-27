@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 from pathlib import Path
 import os
+import sys
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -216,3 +217,7 @@ STATICFILES_DIRS = [BASE_DIR / 'static']  # thème de l'admin (static/admin_agri
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Fenêtre de semis calculée à la position de la parcelle (Earth Engine). Désactivée pendant les tests :
+# ils ne doivent pas dépendre du réseau.
+FENETRE_PARCELLE = sys.argv[1:2] != ["test"]

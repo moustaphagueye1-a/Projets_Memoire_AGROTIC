@@ -23,7 +23,7 @@ export default function FicheVariete({ v, choisie, onChoisir, onRetour }) {
   const alerte = v.zone_statut === 'non_citee'
   const cycle = `${v.cycle_min === v.cycle_max ? v.cycle_max : `${v.cycle_min} à ${v.cycle_max}`} jours`
   const secheresse = /non renseign/i.test(v.resistance_libelle) ? '' : v.resistance_libelle
-  const raisons = v.raisons.filter((r) => !v.dernier_semis || !r.startsWith('À Kaolack'))
+  const raisons = v.raisons.filter((r) => !v.dernier_semis || !/^(À Kaolack|Pour votre parcelle), un semis/.test(r))
   const particulier =
     v.culture === 'mais'
       ? { icone: 'height', label: 'Hauteur de la plante', valeur: v.hauteur_cm && `${v.hauteur_cm} cm` }
