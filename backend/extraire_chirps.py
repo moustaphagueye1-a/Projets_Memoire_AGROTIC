@@ -14,7 +14,8 @@ CHIRPS = ee.ImageCollection("UCSB-CHG/CHIRPS/DAILY").select("precipitation")
 
 
 def pluies_annee(annee):
-    col = CHIRPS.filterDate(f"{annee}-01-01", f"{annee + 1}-01-01")
+    # 2026 s'arrête au 30 novembre (date de fin exclue)
+    col = CHIRPS.filterDate(f"{annee}-01-01", min(f"{annee + 1}-01-01", "2026-12-01"))
 
     def extraire(img):
         v = img.reduceRegion(ee.Reducer.first(), POINT, 5566).get("precipitation")
@@ -30,7 +31,7 @@ def pluies_annee(annee):
 
 
 morceaux = []
-for a in range(1981, 2026):
+for a in range(1981, 2027):
     morceaux.append(pluies_annee(a))
     print(a, "ok")
 

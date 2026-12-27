@@ -7,7 +7,7 @@ from .regles import evaluer
 from .sources import pluies_historique
 
 
-def charger_historique(debut_an=1981, fin_an=2025,
+def charger_historique(debut_an=1981, fin_an=2026,
                        csv="pluies_kaolack_historique.csv") -> pd.Series:
     if os.path.exists(csv):
         return pd.read_csv(csv, index_col=0, parse_dates=True)["pluie_mm"]
@@ -16,7 +16,7 @@ def charger_historique(debut_an=1981, fin_an=2025,
     return s
 
 
-def lancer_etude(debut_an=1981, fin_an=2025,
+def lancer_etude(debut_an=1981, fin_an=2026,
                  csv="pluies_kaolack_historique.csv") -> pd.DataFrame:
     pluie = charger_historique(debut_an, fin_an, csv)
     lignes = []

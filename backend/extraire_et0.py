@@ -1,7 +1,7 @@
 """ET0 journalière de Kaolack : données NASA POWER + formule FAO-56 Penman-Monteith.
 
 À lancer depuis le dossier backend : python extraire_et0.py
-Produit : et0_kaolack.csv (colonne et0_mm, 1981-2025).
+Produit : et0_kaolack.csv (colonne et0_mm, 1981 au 30/11/2026).
 """
 import numpy as np
 import pandas as pd
@@ -70,7 +70,7 @@ def calculer(df):
 def main():
     morceaux = []
     for debut, fin in (('19810101', '19951231'), ('19960101', '20101231'),
-                       ('20110101', '20251231')):
+                       ('20110101', '20261130')):
         print('Téléchargement NASA POWER', debut, fin)
         morceaux.append(telecharger(debut, fin))
     df = calculer(pd.concat(morceaux))

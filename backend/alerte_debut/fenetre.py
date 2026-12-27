@@ -11,7 +11,7 @@ Toutes les dates « jour-mois » sont des textes "MM-JJ".
 import numpy as np
 import pandas as pd
 
-from .config import (ANNEES_ETUDE, DATES_SEMIS, FIN_SAISON, JOUR_SEC_MM,
+from .config import (ANNEES_ETUDE, DATES_SEMIS, DONNEES_JUSQU_AU, FIN_SAISON, JOUR_SEC_MM,
                      SEUILS_CONSEIL, STOCK, VARIETES)
 
 DEBUT_ANNEE = "05-01"   # début de la série journalière utilisée (début de recherche)
@@ -23,12 +23,13 @@ ANNEE_REF = 2001        # année non bissextile servant seulement à écrire des
 # Outils
 # ---------------------------------------------------------------------------
 def _serie_annee(serie, annee, nom):
-    """Extrait du 1er mai au 31 décembre et refuse toute série incomplète."""
+    """Extrait du 1er mai au 31 décembre. Refuse un trou, ou une série arrêtée avant DONNEES_JUSQU_AU."""
     s = serie[f"{annee}-{DEBUT_ANNEE}":f"{annee}-{FIN_ANNEE}"]
-    attendu = pd.date_range(f"{annee}-{DEBUT_ANNEE}", f"{annee}-{FIN_ANNEE}", freq="D")
+    fin = max([pd.Timestamp(f"{annee}-{DONNEES_JUSQU_AU}"), *s.index[-1:]])
+    attendu = pd.date_range(f"{annee}-{DEBUT_ANNEE}", fin, freq="D")
     if len(s) != len(attendu) or not s.index.equals(attendu):
         raise ValueError(f"{nom} : série incomplète pour {annee} (jours manquants entre "
-                         f"le {DEBUT_ANNEE} et le {FIN_ANNEE}).")
+                         f"le {DEBUT_ANNEE} et le {DONNEES_JUSQU_AU}).")
     if s.isna().any():
         premier = s[s.isna()].index[0].date()
         raise ValueError(f"{nom} manquante en {annee} (à partir du {premier}).")
@@ -152,7 +153,7 @@ def date_epuisement(pluie, et0, annee, ru_mm_par_m, kc_fin=None):
     taw = ru_mm_par_m * STOCK["couche_m"]
     s = STOCK["stock_initial_mm"]
     pv, ev = p.to_numpy(), e.to_numpy()
-    for t in range(len(pv)):
+    for t in range(min(len(pv), len(ev))):
         kc = STOCK["kc_ini"] if t <= fin else kc_fin
         s = min(taw, max(0.0, s + pv[t] - kc * ev[t]))
         if t > fin and s <= 1e-9:

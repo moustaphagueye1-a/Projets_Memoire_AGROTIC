@@ -22,7 +22,9 @@ FIN_SAISON = {"debut": "09-15", "pause_jours": 20}
 SEUILS_CONSEIL = {"ideale": 0.95, "tolerable": 0.80}
 
 # Période étudiée et dates de semis testées (jour-mois).
-ANNEES_ETUDE = (1984, 2025)   # ET0 disponible dès 1984 (rayonnement NASA POWER)
+ANNEES_ETUDE = (1984, 2026)   # ET0 disponible dès 1984 (rayonnement NASA POWER)
+# La série d'une année doit aller sans trou jusqu'à cette date au moins : la saison est alors finie.
+DONNEES_JUSQU_AU = "11-30"
 DATES_SEMIS = ("05-01", "09-30")  # mêmes bornes que la recherche du début de saison
 
 # Cycles : base de données variétale (ISRA). Clé -> (libellé, durée en jours).
