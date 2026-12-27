@@ -5,7 +5,7 @@ import Navigation from '../components/Navigation.jsx'
 import { usePosition } from '../lib/usePosition.js'
 import { useBesoins } from '../lib/appels.js'
 import { construireAlertes } from '../lib/alertes.js'
-import { useExploitation, useLieu, useVarietes } from '../lib/exploitation.js'
+import { useExploitation, useLieu, useVarietes, useRecolte } from '../lib/exploitation.js'
 import Delimitation from './Delimitation.jsx'
 import Accueil from './Accueil.jsx'
 import Analyses from './Analyses.jsx'
@@ -28,6 +28,8 @@ export default function Application({ user, onLogout }) {
   const { liste: varietes } = useVarietes()
   const cycle = ex.campagne ? undefined : varietes.find((v) => v.id === ex.varieteChoisie)?.cycle_max
   const besoins = useBesoins('alertes', point, cycle ? { cycle, cle: `c${cycle}` } : undefined)
+
+  const recolte = useRecolte(point)
 
   function aller(cible, etape) {
     setOnglet(cible)
@@ -77,7 +79,7 @@ export default function Application({ user, onLogout }) {
     )
   }
 
-  const alertes = construireAlertes(besoins.donnees, besoins.fonctions)
+  const alertes = construireAlertes(besoins.donnees, besoins.fonctions, recolte.campagne ? recolte.valeur : null)
 
   return (
     <div className="min-h-screen lg:pl-60">

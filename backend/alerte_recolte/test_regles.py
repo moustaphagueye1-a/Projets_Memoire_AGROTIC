@@ -40,21 +40,27 @@ class TestStatut(SimpleTestCase):
 
     def test_approche_annonce_le_test(self):
         r = evaluer(date(2026, 9, 25))
-        self.assertIn("intérieur de la coque", r["message"])
+        self.assertIn("Dans 4 jours, le 29 septembre", r["message"])
+        self.assertIn("intérieur de la coque", r["test_maturite"]["consigne"])
         self.assertEqual(r["test_maturite"]["seuil_pct"], 70)
 
 
 class TestMaturite(SimpleTestCase):
-    def test_bon_moment(self):
+    def test_cycle_atteint_avec_assez_d_eau(self):
         r = evaluer(MATURITE, wrsi=0.90)
         self.assertEqual(r["niveau"], "bon")
-        self.assertIn("Bon moment", r["message"])
-        self.assertIn("intérieur de la coque", r["message"])
+        self.assertIn("a atteint son cycle", r["message"])
+        self.assertIn("reçu assez d'eau", r["message"])
+        self.assertIn("Aucune pluie n'est prévue pendant 4 jours", r["message"])
 
-    def test_bon_moment_sans_bilan_hydrique(self):
+    def test_nombre_de_jours_secs_prevus(self):
+        r = evaluer(MATURITE, mms=(0.0, 0.0, 0.0, 0.0, 0.0, 8.0))
+        self.assertIn("pendant 6 jours", r["message"])
+
+    def test_sans_bilan_hydrique_on_ne_dit_rien_sur_l_eau(self):
         r = evaluer(MATURITE, wrsi=None)
         self.assertEqual(r["niveau"], "bon")
-        self.assertFalse(r["eau"]["disponible"])
+        self.assertNotIn("d'eau", r["message"])
 
     def test_pluie_aujourdhui(self):
         r = evaluer(MATURITE, pluie_auj=3.0)
@@ -67,7 +73,7 @@ class TestMaturite(SimpleTestCase):
         self.assertTrue(r["pluie"]["annoncee"])
         self.assertEqual(r["pluie"]["premier_jour_pluvieux"], "2026-10-02")
         self.assertIn("2 octobre", r["message"])
-        self.assertIn("Attendez un créneau sec", r["message"])
+        self.assertIn("attendez un temps sec", r["message"])
 
     def test_pluie_au_dela_de_4_jours_ne_compte_pas(self):
         r = evaluer_recolte(SEMIS, 90, 0.0, prevoir(date(2026, 9, 30), [0, 0, 0, 20]),
@@ -97,52 +103,20 @@ class TestMaturite(SimpleTestCase):
         self.assertEqual(r["statut"], "maturite")
         self.assertEqual(r["niveau"], "attention")
         self.assertFalse(r["eau"]["suffisante"])
-        self.assertIn("ne retardez pas la récolte", r["message"])
+        self.assertIn("manqué d'eau", r["message"])
         self.assertIn("aflatoxine", r["message"])
 
     def test_manque_d_eau_et_pluie(self):
         r = evaluer(MATURITE, mms=(15.0, 0.0, 0.0), wrsi=0.60)
-        self.assertIn("Attendez un créneau sec", r["message"])
+        self.assertIn("attendez un temps sec", r["message"])
         self.assertIn("aflatoxine", r["message"])
 
-    def test_retard_apres_maturite(self):
-        r = evaluer(date(2026, 10, 15), wrsi=0.90)
-        self.assertEqual(r["statut"], "retard")
-        self.assertEqual(r["jours_depuis_maturite"], 16)
-
-
-class TestRetard(SimpleTestCase):
-    def test_limites_du_retard(self):
-        n, f = RECOLTE["retard_jours"], RECOLTE["fin_campagne_jours"]
-        self.assertEqual(evaluer(MATURITE + timedelta(days=n))["statut"], "maturite")
-        self.assertEqual(evaluer(MATURITE + timedelta(days=n + 1))["statut"], "retard")
-        self.assertEqual(evaluer(MATURITE + timedelta(days=f))["statut"], "retard")
-        self.assertEqual(evaluer(MATURITE + timedelta(days=f + 1))["statut"], "campagne_terminee")
-
-    def test_retard_jamais_bon_moment(self):
-        r = evaluer(date(2026, 10, 15), wrsi=0.90)
-        self.assertEqual(r["niveau"], "attention")
-        self.assertNotIn("Bon moment", r["message"])
-        self.assertIn("en retard de 16 jours", r["message"])
-        self.assertIn("aflatoxine", r["message"])
-
-    def test_retard_avec_pluie_annoncee(self):
-        r = evaluer(date(2026, 10, 15), mms=(12.0, 0.0, 0.0))
-        self.assertIn("premier créneau sec", r["message"])
-
-    def test_campagne_terminee_le_cas_de_decembre(self):
-        # Semis du 1er juillet, cycle de 90 jours, consulté le 16 décembre
-        r = evaluer(date(2026, 12, 16), wrsi=0.90)
-        self.assertEqual(r["statut"], "campagne_terminee")
-        self.assertNotEqual(r["niveau"], "bon")
-        self.assertNotIn("Bon moment", r["message"])
-        self.assertIn("campagne est sans doute terminée", r["message"])
-        self.assertEqual(r["jours_depuis_maturite"], 78)
-
-    def test_regle_expose_les_seuils(self):
-        r = evaluer(MATURITE)
-        self.assertEqual(r["regle"]["retard_jours"], RECOLTE["retard_jours"])
-        self.assertEqual(r["regle"]["fin_campagne_jours"], RECOLTE["fin_campagne_jours"])
+    def test_pas_de_retard_ni_de_campagne_terminee(self):
+        for jour in (date(2026, 10, 15), date(2026, 12, 16)):
+            r = evaluer(jour, wrsi=0.90)
+            self.assertEqual(r["statut"], "maturite")
+            self.assertIn("a atteint son cycle", r["message"])
+            self.assertNotIn("retard", r["message"])
 
 
 class TestEau(SimpleTestCase):

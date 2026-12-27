@@ -1,17 +1,16 @@
 """Règles de l'alerte de récolte du mil.
 
-  1. À partir du cycle minimum de la variété (catalogue officiel), l'agriculteur vérifie si le grain
-     est dur (stades laiteux, pâteux puis dur : ISRA).
-  2. Grain dur : séchage sur pied de 15 à 30 jours (FAO, pratique au Sénégal).
-  3. Coupe quand il ne pleut pas, puis séchage des épis 7 à 15 jours, 13 % d'humidité au plus (FAO).
+Le cycle retenu est le cycle minimum de la variété (catalogue officiel) : à partir de là,
+l'agriculteur vérifie si le grain est dur. Messages : les mêmes que pour l'arachide (regles.py).
+Séchage sur pied 15 à 30 jours et des épis 7 à 15 jours : attribué à la FAO, à revérifier.
 """
 from datetime import date, timedelta
 
-from .regles import _date, _fr, bilan_eau
+from .regles import (_date, bilan_eau, controle_pluie, message_avant_cycle, message_cycle_atteint,
+                     resultat_recolte)
 
 MIL = {
     "avance_annonce_jours": 10,   # « la récolte approche » : même choix que pour l'arachide
-    "sur_pied_max_jours": 30,     # FAO (Sénégal) : 15 à 30 jours de séchage sur pied
     "sechage_jours": 1,           # la règle retenue est « couper quand il ne pleut pas »
     "pluie_jour_mm": 1,
     "wrsi_suffisant": 0.80,       # même choix de décision que pour l'arachide (classes FEWS NET)
@@ -26,50 +25,18 @@ TEST = {
 }
 
 
-def evaluer_recolte_mil(semis, cycle_min, cycle_max, pluie_aujourdhui, wrsi=None, aujourdhui=None):
+def evaluer_recolte_mil(semis, cycle_min, pluie_aujourdhui, previsions=(), wrsi=None, aujourdhui=None):
     semis = _date(semis)
     auj = _date(aujourdhui) if aujourdhui is not None else date.today()
-    verification = semis + timedelta(days=cycle_min)
-    limite = semis + timedelta(days=cycle_max + MIL["sur_pied_max_jours"])
-    reste = (verification - auj).days
-    connue = pluie_aujourdhui is not None
-    pluie = connue and pluie_aujourdhui >= MIL["pluie_jour_mm"]
-
-    if reste > MIL["avance_annonce_jours"]:
-        statut, niveau = "croissance", "info"
-        message = f"Vérification de la maturité du mil à partir du {_fr(verification)}."
-    elif reste > 0:
-        statut, niveau = "approche", "info"
-        message = (f"La récolte approche : vérifiez si le grain est dur à partir du {_fr(verification)} "
-                   f"(dans {reste} jour{'s' if reste > 1 else ''}).")
-    elif auj <= limite:
-        statut = "maturite"
-        message = "Votre mil est peut-être mûr : écrasez quelques grains pour vérifier qu'ils sont durs."
-        if pluie:
-            niveau = "attention"
-            message += " Il pleut aujourd'hui : ne coupez pas."
-        elif not connue:
-            niveau = "attention"
-            message += " Vérifiez la météo avant de couper."
-        else:
-            niveau = "bon"
-            message += " S'il est mûr et séché sur pied, vous pouvez couper un jour sans pluie."
+    fin_cycle = semis + timedelta(days=cycle_min)
+    reste = (fin_cycle - auj).days
+    eau = bilan_eau(wrsi)
+    pluie = controle_pluie(pluie_aujourdhui, previsions, auj, MIL["sechage_jours"])
+    if reste > 0:
+        niveau = "info"
+        statut, message = message_avant_cycle(reste, fin_cycle)
     else:
-        statut, niveau = "retard", "attention"
-        message = (f"Le cycle et les 30 jours de séchage sur pied sont dépassés depuis le {_fr(limite)}. "
-                   "Si le grain est dur et les épis secs, coupez au prochain jour sans pluie.")
-
-    return {
-        "culture": "mil",
-        "statut": statut,
-        "niveau": niveau,
-        "date_maturite": verification.isoformat(),
-        "jours_avant_maturite": max(0, reste),
-        "jours_depuis_maturite": max(0, -reste),
-        "pluie": {"annoncee": bool(pluie), "prevision_complete": connue,
-                  "premier_jour_pluvieux": auj.isoformat() if pluie else None},
-        "eau": bilan_eau(wrsi),
-        "test_maturite": TEST,
-        "regle": dict(MIL),
-        "message": message,
-    }
+        statut = "maturite"
+        niveau, message = message_cycle_atteint(pluie, eau, auj)
+    return {"culture": "mil",
+            **resultat_recolte(statut, niveau, message, fin_cycle, reste, pluie, eau, TEST, dict(MIL))}

@@ -2,8 +2,19 @@ import { fr, jourMois } from '../components/Cartes.jsx'
 
 // Alertes déduites des données et fonctions qu'elles déclarent dans le catalogue (voir « alertes »).
 // Chaque règle ne s'applique que si sa donnée est disponible : une panne n'empêche pas les autres.
-export function construireAlertes({ meteo, pluviometrie }, { semis }) {
+export function construireAlertes({ meteo, pluviometrie }, { semis }, recolte) {
   const liste = []
+
+  // Récolte de la campagne en cours : annonce avant la fin du cycle, puis cycle atteint
+  if (recolte?.ok && (recolte.statut === 'approche' || recolte.statut === 'maturite')) {
+    const atteint = recolte.statut === 'maturite'
+    liste.push({
+      niveau: !atteint ? 'info' : recolte.niveau === 'bon' ? 'success' : 'warning',
+      icone: 'agriculture',
+      titre: atteint ? 'Récolte : cycle atteint' : 'Récolte proche',
+      texte: recolte.message,
+    })
+  }
 
   if (semis?.ok) {
     // conseil : présent quand le cycle de la variété est connu et que la zone est couverte par l'étude

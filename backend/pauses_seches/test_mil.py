@@ -61,15 +61,15 @@ class AlerteMil(SimpleTestCase):
 
 class RecolteMil(SimpleTestCase):
     def statut(self, jas, pluie=0):
-        return evaluer_recolte_mil(SEMIS, 85, 95, pluie, aujourdhui=SEMIS + timedelta(days=jas))
+        return evaluer_recolte_mil(SEMIS, 85, pluie, aujourdhui=SEMIS + timedelta(days=jas))
 
     def test_statuts(self):
         for jas, attendu in ((40, "croissance"), (80, "approche"), (85, "maturite"),
-                             (125, "maturite"), (126, "retard")):
+                             (125, "maturite"), (126, "maturite")):
             self.assertEqual(self.statut(jas)["statut"], attendu, jas)
 
     def test_pluie(self):
-        self.assertIn("ne coupez pas", self.statut(90, pluie=5)["message"])
+        self.assertIn("attendez un temps sec", self.statut(90, pluie=5)["message"])
 
     def test_pas_de_message_arachide(self):
         for jas in (40, 80, 90, 130):

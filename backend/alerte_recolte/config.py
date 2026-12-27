@@ -8,14 +8,6 @@ from alerte_debut.config import JOUR_SEC_MM
 RECOLTE = {
     # Maturité indicative = semis + cycle de la variété (catalogue ISRA 2012). Choix de décision :
     "avance_annonce_jours": 10,       # « la récolte approche » 10 jours avant la maturité
-    # Retard de récolte. Choix de décision, à valider : au-delà de `retard_jours` jours après la
-    # maturité, on ne dit plus « bon moment ». Valeur de départ : une récolte faite 10 jours après
-    # la maturité physiologique a donné environ 30 ppb d'aflatoxine contre moins de 10 ppb à temps
-    # (étude au Mozambique, Peanut/Groundnut Academy, Université de Géorgie).
-    "retard_jours": 10,
-    # Choix de décision, à valider : au-delà de `fin_campagne_jours` jours après la maturité, la
-    # campagne est considérée comme terminée (plants desséchés, gousses restées en terre).
-    "fin_campagne_jours": 30,
     # Jours secs voulus à partir de l'arrachage : CIRAD (Martin et al. 1999), 10 à 12 %
     # d'humidité en moins de quatre jours après le déterrage des gousses.
     "sechage_jours": 4,
@@ -25,13 +17,13 @@ RECOLTE = {
     # « moyen » de FEWS NET). Classes FEWS NET : < 0,50 échec, 0,50-0,60 mauvais, 0,60-0,80
     # médiocre, 0,80-0,95 moyen, 0,95-0,99 bon, >= 0,99 très bon.
     "wrsi_suffisant": 0.80,
-    # Test de maturité annoncé à l'agriculteur : Clavel et al. 2013 (CIRAD, ISRA, Asprodeb),
-    # Cahiers Agricultures 22(3) : test colorimétrique de l'intérieur des coques.
-    # Seuil de 70 % : provisoire (fiche technique du Bénin : 70 à 80 % ; États-Unis : 70 %).
+    # Test de maturité annoncé à l'agriculteur. Méthode (couleur de l'intérieur des coques) :
+    # Clavel et al. 2013 (CIRAD, ISRA, Asprodeb), Cahiers Agricultures 22(3) ; l'article ne chiffre
+    # pas de seuil. Seuil de 70 à 80 % : IFDC, fiche « Itinéraire technique de l'arachide ».
     "test_maturite": {
         "nom": "Test de la couleur de l'intérieur des coques",
-        "consigne": ("Arrachez quelques plants pris à plusieurs endroits du champ et ouvrez les "
-                     "gousses : l'intérieur de la coque doit être foncé (brunâtre)."),
+        "consigne": ("Arrachez quelques plants à plusieurs endroits du champ et ouvrez les gousses. "
+                     "Si 70 à 80 % ont l'intérieur de la coque brunâtre, elles sont mûres."),
         "seuil_pct": 70,
     },
 }

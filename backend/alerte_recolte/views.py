@@ -6,7 +6,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from alerte_debut.views import charger_modele
 from alerte_debut.zone import appeler  # météo et pluviométrie d'une position (avec cache)
 from exploitation.acces import campagne_de, position_de
 from pauses_seches import suivi
@@ -72,27 +71,16 @@ class RecolteView(APIView):
         if not (pluvio.get("ok") and meteo.get("ok")):
             return Response({"ok": False, "erreur": "Météo indisponible pour le moment."})
         wrsi = self._wrsi(campagne, variete, position, semis, cycle, culture)
+        previsions = meteo["previsions"]
         if culture == "mil":
-            resultat = evaluer_recolte_mil(semis, min(campagne.variete.cycle_min, cycle), cycle,
-                                           pluvio["pluie_jour"], wrsi=wrsi)
+            resultat = evaluer_recolte_mil(semis, min(campagne.variete.cycle_min, cycle),
+                                           pluvio["pluie_jour"], previsions, wrsi=wrsi)
         elif culture in CEREALES:
-            resultat = evaluer_recolte_cereale(culture, semis, cycle, pluvio["pluie_jour"], wrsi=wrsi)
+            resultat = evaluer_recolte_cereale(culture, semis, cycle, pluvio["pluie_jour"], previsions, wrsi=wrsi)
         else:
-            resultat = evaluer_recolte(semis, cycle, pluvio["pluie_jour"], meteo["previsions"], wrsi=wrsi)
+            resultat = evaluer_recolte(semis, cycle, pluvio["pluie_jour"], previsions, wrsi=wrsi)
         rendement = bilan_rendement(culture, wrsi, date.today() >= semis + timedelta(days=cycle))
-        return Response({"ok": True, **resultat, "rendement": rendement, "eau_sol": self._eau_sol(culture)})
-
-    @staticmethod
-    def _eau_sol(culture):
-        """Date habituelle d'épuisement de l'eau du sol à Kaolack (information), ou None.
-        Calculée avec les coefficients de l'arachide : rien pour les autres cultures."""
-        if culture != "arachide":
-            return None
-        try:
-            epuisement = charger_modele()["epuisement"]
-        except (FileNotFoundError, KeyError):
-            return None
-        return {sol: epuisement[sol]["mediane"] for sol in ("sableux", "fin")}
+        return Response({"ok": True, **resultat, "rendement": rendement})
 
     @staticmethod
     def _wrsi(campagne, variete, position, semis, cycle, culture):

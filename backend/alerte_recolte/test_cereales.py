@@ -13,13 +13,13 @@ def _r(culture, jours, pluie=0):
 
 class RecolteCerealeTests(SimpleTestCase):
     def test_statuts(self):
-        for jours, statut in ((50, "croissance"), (85, "approche"), (90, "maturite"), (120, "maturite"), (121, "retard")):
+        for jours, statut in ((50, "croissance"), (85, "approche"), (90, "maturite"), (120, "maturite"), (121, "maturite")):
             self.assertEqual(_r("mais", jours)["statut"], statut)
 
     def test_signes_propres_a_chaque_culture(self):
-        self.assertIn("point noir", _r("mais", 90)["message"])
-        self.assertNotIn("point noir", _r("sorgho", 90)["message"])
+        self.assertIn("point noir", _r("mais", 90)["test_maturite"]["consigne"])
+        self.assertNotIn("point noir", _r("sorgho", 90)["test_maturite"]["consigne"])
 
     def test_pluie_ou_meteo_inconnue(self):
-        self.assertIn("ne coupez pas", _r("sorgho", 90, 5)["message"])
-        self.assertIn("Vérifiez la météo", _r("sorgho", 90, None)["message"])
+        self.assertIn("attendez un temps sec", _r("sorgho", 90, 5)["message"])
+        self.assertIn("vérifiez la météo", _r("sorgho", 90, None)["message"])

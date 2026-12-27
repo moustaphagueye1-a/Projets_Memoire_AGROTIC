@@ -1,14 +1,12 @@
-"""Règles de l'alerte de récolte de l'arachide.
+"""Règles de l'alerte de récolte.
 
-Trois conditions, tirées des règles validées (paramètres et sources dans config.RECOLTE) :
-  1. le cycle de la variété est atteint (semis + cycle = date de maturité indicative) ;
-  2. aucune pluie n'est annoncée pendant `sechage_jours` jours à partir d'aujourd'hui ;
-  3. la culture a reçu assez d'eau pendant le cycle (WRSI du bilan hydrique).
-Après la maturité, le conseil change avec le retard : « bon moment » jusqu'à `retard_jours`, puis
-« en retard », puis « campagne terminée » après `fin_campagne_jours`.
-La condition 3 ne bloque pas l'alerte : elle change le message, car une campagne sèche augmente
-le risque d'aflatoxine (Martin et al. 1999) et l'agriculteur doit être prévenu quand même.
-L'alerte annonce toujours le test sénégalais de maturité (couleur de l'intérieur des coques).
+Deux moments :
+  1. avant la fin du cycle : « dans N jours, votre culture atteindra son cycle » (annonce 10 jours
+     avant, choix de décision) ;
+  2. cycle atteint (semis + cycle de la variété) : eau reçue d'après l'estimation (WRSI), jours sans
+     pluie prévus, et vérification de la maturité sur le terrain.
+Il n'y a ni « retard » ni « campagne terminée » : le message reste jusqu'à ce que l'agriculteur
+termine sa campagne.
 """
 from datetime import date, timedelta
 
@@ -46,104 +44,99 @@ def bilan_eau(wrsi):
             "suffisante": wrsi >= RECOLTE["wrsi_suffisant"]}
 
 
-def controle_pluie(pluie_aujourdhui, previsions, aujourdhui):
-    """Pluie sur les `sechage_jours` jours à partir d'aujourd'hui (aujourd'hui compris).
+def controle_pluie(pluie_aujourdhui, previsions, aujourdhui, n=None):
+    """Pluie sur les `n` jours (défaut : `sechage_jours`) à partir d'aujourd'hui (compris).
 
     previsions : jours à venir, [{"date": "AAAA-MM-JJ", "mm": ...}]. Un jour dont la pluie n'est
     pas connue n'est jamais considéré comme sec : « complet » reste False.
+    « jours_secs » : jours secs connus à la suite à partir d'aujourd'hui, sur toute la prévision.
     """
-    n, seuil = RECOLTE["sechage_jours"], RECOLTE["pluie_jour_mm"]
-    jours = [(aujourdhui, pluie_aujourdhui)]
-    jours += [(_date(p["date"]), p["mm"]) for p in previsions]
-    jours = [(d, mm) for d, mm in jours if aujourdhui <= d < aujourdhui + timedelta(days=n)]
-    connus = [(d, mm) for d, mm in jours if mm is not None]
+    n, seuil = n or RECOLTE["sechage_jours"], RECOLTE["pluie_jour_mm"]
+    par_jour = {_date(p["date"]): p["mm"] for p in previsions}
+    par_jour[aujourdhui] = pluie_aujourdhui
+    connus = [(d, mm) for d, mm in sorted(par_jour.items())
+              if aujourdhui <= d < aujourdhui + timedelta(days=n) and mm is not None]
     pluvieux = [d for d, mm in connus if mm >= seuil]
-    return {"jours_connus": len(connus), "complet": len(connus) == n,
+    secs = 0
+    while True:
+        mm = par_jour.get(aujourdhui + timedelta(days=secs))
+        if mm is None or mm >= seuil:
+            break
+        secs += 1
+    return {"jours_connus": len(connus), "complet": len(connus) == n, "jours_secs": secs,
             "pluie_annoncee": bool(pluvieux),
             "premier_jour_pluvieux": pluvieux[0] if pluvieux else None}
 
 
+def message_avant_cycle(reste, fin_cycle):
+    """(statut, message) avant la fin du cycle."""
+    if reste > RECOLTE["avance_annonce_jours"]:
+        return "croissance", f"Votre culture atteindra son cycle le {_fr(fin_cycle)}."
+    return "approche", (f"Dans {reste} jour{'s' if reste > 1 else ''}, le {_fr(fin_cycle)}, votre culture "
+                        f"atteindra son cycle. Préparez-vous à vérifier sa maturité.")
+
+
+def message_cycle_atteint(pluie, eau, aujourdhui, arachide=False):
+    """(niveau, message) une fois le cycle atteint. pluie : résultat de controle_pluie."""
+    message = "Votre culture a atteint son cycle."
+    manque = eau["suffisante"] is False
+    if eau["suffisante"]:
+        message += " D'après notre estimation, elle a reçu assez d'eau."
+    elif manque:
+        message += " D'après notre estimation, elle a manqué d'eau."
+        if arachide:
+            message += " Cela augmente le risque d'aflatoxine : ne tardez pas."
+    if pluie["pluie_annoncee"]:
+        jour = pluie["premier_jour_pluvieux"]
+        debut = "Il pleut aujourd'hui" if jour == aujourdhui else f"De la pluie est prévue le {_fr(jour)}"
+        return "attention", f"{message} {debut} : vérifiez votre culture et attendez un temps sec."
+    if not pluie["complet"]:
+        return "attention", f"{message} Les prévisions sont incomplètes : vérifiez la météo avant de récolter."
+    x = pluie["jours_secs"]
+    message += (f" Aucune pluie n'est prévue pendant {x} jour{'s' if x > 1 else ''}. Vérifiez sur le terrain ; "
+                f"si elle est mûre, récoltez dans cet intervalle.")
+    return ("attention" if manque else "bon"), message
+
+
+def resultat_recolte(statut, niveau, message, fin_cycle, reste, pluie, eau, test, regle):
+    """Forme commune de la réponse, pour toutes les cultures."""
+    premier = pluie["premier_jour_pluvieux"]
+    return {
+        "statut": statut,
+        "niveau": niveau,
+        "date_maturite": fin_cycle.isoformat(),
+        "jours_avant_maturite": max(0, reste),
+        "jours_depuis_maturite": max(0, -reste),
+        "pluie": {"annoncee": pluie["pluie_annoncee"], "prevision_complete": pluie["complet"],
+                  "premier_jour_pluvieux": premier.isoformat() if premier else None},
+        "eau": eau,
+        "test_maturite": test,
+        "regle": regle,
+        "message": message,
+    }
+
+
 def evaluer_recolte(semis, cycle, pluie_aujourdhui, previsions, wrsi=None, aujourdhui=None):
-    """Statut de la récolte et conseil du jour.
+    """Statut de la récolte de l'arachide et message du jour.
 
     semis : date de semis réelle. cycle : durée de la variété (jours).
     pluie_aujourdhui : pluie du jour (mm). previsions : jours à venir (voir controle_pluie).
     wrsi : indice de satisfaction des besoins en eau de la campagne (0 à 1), ou None.
-    Statuts : croissance, approche, maturite, retard, campagne_terminee.
+    Statuts : croissance, approche, maturite.
     """
     semis = _date(semis)
     auj = _date(aujourdhui) if aujourdhui is not None else date.today()
-    maturite = semis + timedelta(days=cycle)
-    reste = (maturite - auj).days
-    n = RECOLTE["sechage_jours"]
-    test = RECOLTE["test_maturite"]
+    fin_cycle = semis + timedelta(days=cycle)
+    reste = (fin_cycle - auj).days
     eau = bilan_eau(wrsi)
     pluie = controle_pluie(pluie_aujourdhui, previsions, auj)
-    manque_eau = eau["suffisante"] is False
-    consigne = (f" {test['nom']} : {test['consigne']} "
-                f"La récolte est conseillée à partir de {test['seuil_pct']} % de gousses mûres.")
-
-    if reste > RECOLTE["avance_annonce_jours"]:
-        statut, niveau = "croissance", "info"
-        message = f"Récolte prévue à partir du {_fr(maturite)} (date indicative)."
-    elif reste > 0:
-        statut, niveau = "approche", "info"
-        message = (f"La récolte approche : date de maturité indicative le {_fr(maturite)} "
-                   f"(dans {reste} jour{'s' if reste > 1 else ''}). Préparez le contrôle de maturité.")
-        message += consigne
-    elif -reste > RECOLTE["fin_campagne_jours"]:
-        # Très longtemps après la maturité : on ne conseille plus un « bon moment ».
-        statut, niveau = "campagne_terminee", "info"
-        message = (f"La campagne est sans doute terminée : la maturité indicative était le "
-                   f"{_fr(maturite)}, il y a {-reste} jours. Si vous n'avez pas encore récolté, "
-                   f"arrachez sans attendre et triez les gousses abîmées ; sinon, vous pouvez "
-                   f"terminer la campagne.")
-    elif -reste > RECOLTE["retard_jours"]:
-        statut, niveau = "retard", "attention"
-        message = (f"Récolte en retard de {-reste} jours (maturité indicative le {_fr(maturite)}). "
-                   f"Arrachez dès que possible : chaque jour de retard augmente les pertes de "
-                   f"gousses et le risque d'aflatoxine.")
-        if pluie["pluie_annoncee"]:
-            message += (f" De la pluie est annoncée le {_fr(pluie['premier_jour_pluvieux'])} : "
-                        f"profitez du premier créneau sec.")
-        elif not pluie["complet"]:
-            message += " Vérifiez la météo avant d'arracher."
-        message += consigne
+    if reste > 0:
+        niveau = "info"
+        statut, message = message_avant_cycle(reste, fin_cycle)
     else:
         statut = "maturite"
-        if pluie["pluie_annoncee"]:
-            niveau = "attention"
-            message = (f"Date de maturité atteinte, mais de la pluie est annoncée le "
-                       f"{_fr(pluie['premier_jour_pluvieux'])}. Attendez un créneau sec avant d'arracher.")
-            if manque_eau:
-                message += (" Ne tardez pas ensuite : le manque d'eau de la campagne "
-                            "augmente le risque d'aflatoxine.")
-        elif not pluie["complet"]:
-            niveau = "attention"
-            message = (f"Date de maturité atteinte. Les prévisions ne permettent pas de confirmer "
-                       f"{n} jours secs : vérifiez la météo avant d'arracher.")
-        elif manque_eau:
-            niveau = "attention"
-            message = (f"Aucune pluie annoncée pendant {n} jours : ne retardez pas la récolte, "
-                       f"le manque d'eau de la campagne augmente le risque d'aflatoxine.")
-        else:
-            niveau = "bon"
-            message = f"Bon moment pour arracher : aucune pluie annoncée pendant {n} jours."
-        message += consigne
-
-    return {
-        "statut": statut,
-        "niveau": niveau,
-        "date_maturite": maturite.isoformat(),
-        "jours_avant_maturite": max(0, reste),
-        "jours_depuis_maturite": max(0, -reste),
-        "pluie": {"annoncee": pluie["pluie_annoncee"], "prevision_complete": pluie["complet"],
-                  "premier_jour_pluvieux": (pluie["premier_jour_pluvieux"].isoformat()
-                                            if pluie["premier_jour_pluvieux"] else None)},
-        "eau": eau,
-        "test_maturite": test,
-        "regle": {k: RECOLTE[k] for k in ("sechage_jours", "pluie_jour_mm", "wrsi_suffisant",
-                                          "avance_annonce_jours", "retard_jours",
-                                          "fin_campagne_jours")},
-        "message": message,
-    }
+        niveau, message = message_cycle_atteint(pluie, eau, auj, arachide=True)
+    regle = {k: RECOLTE[k] for k in ("sechage_jours", "pluie_jour_mm", "wrsi_suffisant",
+                                     "avance_annonce_jours")}
+    return resultat_recolte(statut, niveau, message, fin_cycle, reste, pluie, eau,
+                            RECOLTE["test_maturite"], regle)
