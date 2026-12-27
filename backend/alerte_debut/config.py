@@ -52,13 +52,15 @@ VARIETES = {
 #  - réserve utile : carte CIRAD (Lavarenne et Leroux 2024) + iSDAsoil, valeur centrale
 #  - couche : FAO, profondeur racinaire au stade initial
 #  - Kc ini 0,4 et Kc fin 0,60 : FAO-56, tableau 12
-#  - stock initial nul au 1er mai et ruissellement nul : hypothèses
+#  - stock initial nul au 1er mai : hypothèse
+#  - ruissellement : SCS-CN (TR-55), CN 68 (valeur GCN250 la plus fréquente près de Kaolack)
 STOCK = {
     "ru_mm_par_m": {"sableux": 88.0, "fin": 146.7},
     "couche_m": 0.25,
     "kc_ini": 0.4,
     "kc_fin": 0.60,
     "stock_initial_mm": 0.0,
+    "curve_number": 68,
 }
 
 # Fichiers de données et de sortie.

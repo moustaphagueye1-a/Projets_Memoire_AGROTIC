@@ -11,6 +11,8 @@ Toutes les dates « jour-mois » sont des textes "MM-JJ".
 import numpy as np
 import pandas as pd
 
+from pauses_seches.pauses import ruissellement
+
 from .config import (ANNEES_ETUDE, DATES_SEMIS, DONNEES_JUSQU_AU, FIN_SAISON, JOUR_SEC_MM,
                      SEUILS_CONSEIL, STOCK, VARIETES)
 
@@ -143,8 +145,8 @@ def fenetres(taux):
 def date_epuisement(pluie, et0, annee, ru_mm_par_m, kc_fin=None):
     """Premier jour après la fin de saison où le stock d'eau du sol est nul.
 
-    Stock = min(réserve, max(0, stock de la veille + pluie - Kc x ET0)), départ nul le 1er mai,
-    ruissellement nul. Kc = Kc initial jusqu'à la fin de saison, puis Kc de fin de cycle.
+    Stock = min(réserve, max(0, stock de la veille + pluie - ruissellement - Kc x ET0)), départ nul
+    le 1er mai. Ruissellement : SCS-CN avec STOCK["curve_number"]. Kc = Kc initial jusqu'à la fin de saison, puis Kc de fin de cycle.
     Si le stock n'est jamais nul avant le 31 décembre, retourne le 31 décembre."""
     kc_fin = STOCK["kc_fin"] if kc_fin is None else kc_fin
     p = _serie_annee(pluie, annee, "Pluie")
@@ -155,7 +157,8 @@ def date_epuisement(pluie, et0, annee, ru_mm_par_m, kc_fin=None):
     pv, ev = p.to_numpy(), e.to_numpy()
     for t in range(min(len(pv), len(ev))):
         kc = STOCK["kc_ini"] if t <= fin else kc_fin
-        s = min(taw, max(0.0, s + pv[t] - kc * ev[t]))
+        entre = pv[t] - ruissellement(pv[t], STOCK["curve_number"])
+        s = min(taw, max(0.0, s + entre - kc * ev[t]))
         if t > fin and s <= 1e-9:
             return p.index[t]
     return p.index[-1]
@@ -203,6 +206,7 @@ def calculer_modele(pluie, et0, annees=None):
             "nb_annees": len(annees),
             "seuils_conseil": SEUILS_CONSEIL,
             "kc_fin": STOCK["kc_fin"],
+            "curve_number": STOCK["curve_number"],
             "fin_saison_mediane": _mmjj(np.median(
                 [(f - pd.Timestamp(f"{f.year}-{DEBUT_ANNEE}")).days for f in fins])),
         },

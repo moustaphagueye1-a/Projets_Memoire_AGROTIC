@@ -109,6 +109,12 @@ class TestEpuisement(SimpleTestCase):
         d = fenetre.date_epuisement(pluvieuse_jusqu_au("10-10"), self.et0_constante(), 2001, 88.0, 0.6)
         self.assertEqual(d, pd.Timestamp("2001-10-18"))
 
+    def test_le_ruissellement_est_pris_en_compte(self):
+        # CN 100 : toute la pluie ruisselle, le stock reste vide, épuisé dès le lendemain de la fin.
+        with patch.dict(fenetre.STOCK, {"curve_number": 100}):
+            d = fenetre.date_epuisement(pluvieuse_jusqu_au("10-10"), self.et0_constante(), 2001, 88.0, 0.6)
+        self.assertEqual(d, pd.Timestamp("2001-10-11"))
+
     def test_kc_plus_fort_epuise_plus_tot(self):
         p, e = pluvieuse_jusqu_au("10-10"), self.et0_constante()
         tard = fenetre.date_epuisement(p, e, 2001, 88.0, 0.55)

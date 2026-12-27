@@ -10,6 +10,9 @@ const jourLong = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR'
 const jourCourt = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })
 const ecartJours = (a, b) => Math.round((new Date(`${a}T12:00:00`) - new Date(`${b}T12:00:00`)) / 86400000)
 
+// « MM-JJ » → « 30 octobre »
+const jourMoisLong = (mmjj) => new Date(`2001-${mmjj}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+
 const BON = 'bg-primary-container text-on-primary-container'
 const ATTENTION = 'bg-warning-container text-on-warning-container'
 const NEUTRE = 'bg-surface-container text-on-surface-variant'
@@ -109,6 +112,19 @@ function Contenu({ r, campagne }) {
               Oui, terminer la campagne
             </button>
             <p className="text-xs text-on-surface-variant">{r.culture !== 'arachide' ? 'Sinon, coupez au prochain jour sans pluie.' : 'Sinon, arrachez sans attendre et triez les gousses abîmées.'}</p>
+          </div>
+        )}
+        {r.eau_sol && r.statut !== 'campagne_terminee' && (
+          <div className="rounded-xl bg-surface-container-low p-3 flex flex-col gap-1">
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <Icone nom="water_drop" className="text-[20px]" />
+              Eau dans le sol
+            </span>
+            <p className="text-sm">
+              À Kaolack, les années passées, le sol n’avait plus d’eau vers le {jourMoisLong(r.eau_sol.sableux)} (sol sableux) ou le{' '}
+              {jourMoisLong(r.eau_sol.fin)} (sol fin).
+            </p>
+            <p className="text-xs text-on-surface-variant">Date habituelle, pas une prévision pour cette année.</p>
           </div>
         )}
         {montrerTest && (

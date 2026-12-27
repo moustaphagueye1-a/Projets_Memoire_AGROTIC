@@ -35,6 +35,12 @@ class TestRecolteView(SimpleTestCase):
         self.assertEqual(r.data["statut"], "maturite")
         self.assertEqual(r.data["niveau"], "bon")
 
+    def test_eau_du_sol_pour_l_arachide(self):
+        modele = {"epuisement": {"sableux": {"mediane": "10-30"}, "fin": {"mediane": "11-01"}}}
+        with patch("alerte_recolte.views.charger_modele", return_value=modele):
+            r = self.appeler_vue(self.base())
+        self.assertEqual(r.data["eau_sol"], {"sableux": "10-30", "fin": "11-01"})
+
     def test_connexion_obligatoire(self):
         self.assertIn(self.appeler_vue(self.base(), connecte=False).status_code, (401, 403))
 
