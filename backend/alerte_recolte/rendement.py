@@ -11,10 +11,8 @@ Non calibré pour le Sénégal : indication seulement.
 
 KY = {"arachide": 0.70, "mais": 1.25, "sorgho": 0.90}  # cycle entier
 
-# Choix de décision, sans source, à valider : bornes des classes de perte estimée.
-SEUIL_NUL = 0.05
-SEUIL_MOYEN = 0.10
-SEUIL_FORT = 0.25
+# FAO n° 33 et n° 66 : la relation est linéaire et valable pour un manque d'eau allant jusqu'à environ 50 %.
+DEFICIT_MAX = 0.5
 
 # Alerte en cours de saison, en période sensible (Ky de floraison : 0,80 ; 1,50 ; 0,55).
 # Maïs : la période sensible du modèle est toute la mi-saison, hypothèse qui peut exagérer.
@@ -27,19 +25,23 @@ CONSEIL = " Irriguez si vous le pouvez."
 
 
 def bilan_rendement(culture, wrsi, cycle_termine):
-    """{"classe", "message"} en fin de cycle, ou None (mil, WRSI absent, cycle non terminé)."""
+    """{"perte_pct", "message"} en fin de cycle, ou None (mil, WRSI absent, cycle non terminé).
+    perte_pct vaut None quand le manque d'eau dépasse le domaine de validité de la relation."""
     ky = KY.get(culture)
     if ky is None or wrsi is None or not cycle_termine:
         return None
-    perte = round(ky * (1 - wrsi), 4)
-    if perte < SEUIL_NUL:
-        return {"classe": "nul",
-                "message": "Eau suffisante : pas d'effet notable du manque d'eau sur le rendement. "
-                           "Indication seulement, basée sur l'eau."}
-    classe = "faible" if perte < SEUIL_MOYEN else "moyen" if perte <= SEUIL_FORT else "fort"
-    return {"classe": classe,
-            "message": f"Manque d'eau : effet probablement {classe} sur le rendement. "
-                       "Indication seulement, basée sur l'eau."}
+    deficit = round(1 - wrsi, 4)
+    if deficit > DEFICIT_MAX:
+        return {"perte_pct": None,
+                "message": "Fort manque d'eau : la perte de rendement ne peut pas être estimée de façon fiable."}
+    perte = int(ky * deficit * 100 + 0.5)
+    if deficit <= 0:
+        message = "Pas de manque d'eau : aucune perte de rendement liée à l'eau."
+    elif perte < 1:
+        message = "Manque d'eau : perte de rendement estimée à moins de 1 %. Indication seulement, basée sur l'eau."
+    else:
+        message = f"Manque d'eau : perte de rendement estimée à environ {perte} %. Indication seulement, basée sur l'eau."
+    return {"perte_pct": perte, "message": message}
 
 
 def message_alerte(culture, alerte, sans_stress=False):

@@ -4,17 +4,16 @@ from .rendement import bilan_rendement, message_alerte
 
 
 class RendementTests(SimpleTestCase):
-    def test_classes(self):
-        # arachide, Ky 0,70 : pertes d'environ 7 %, 14 % et 35 %
-        for wrsi, classe in ((0.90, "faible"), (0.80, "moyen"), (0.50, "fort")):
-            self.assertEqual(bilan_rendement("arachide", wrsi, True)["classe"], classe)
+    def test_perte_estimee_par_la_relation_fao(self):
+        self.assertEqual(bilan_rendement("mais", 0.75, True)["perte_pct"], 31)       # 1,25 x 25 %
+        self.assertEqual(bilan_rendement("arachide", 0.75, True)["perte_pct"], 18)   # 0,70 x 25 %
+        self.assertIn("aucune perte", bilan_rendement("arachide", 1.0, True)["message"])
 
-    def test_le_mais_est_plus_sensible(self):
-        self.assertEqual(bilan_rendement("mais", 0.75, True)["classe"], "fort")
-        self.assertEqual(bilan_rendement("arachide", 0.75, True)["classe"], "moyen")
+    def test_hors_du_domaine_de_validite(self):
+        self.assertIsNotNone(bilan_rendement("arachide", 0.5, True)["perte_pct"])
+        self.assertIsNone(bilan_rendement("arachide", 0.49, True)["perte_pct"])
 
-    def test_eau_suffisante_et_aucun_stress(self):
-        self.assertEqual(bilan_rendement("arachide", 0.97, True)["classe"], "nul")
+    def test_aucun_stress_jusqu_ici(self):
         a = {"etat": "aucune", "periode_sensible": False, "message": "Rien de prévu."}
         self.assertIn("jusqu'ici", message_alerte("mil", a, True))
         self.assertEqual(message_alerte("mil", a, False), a["message"])
