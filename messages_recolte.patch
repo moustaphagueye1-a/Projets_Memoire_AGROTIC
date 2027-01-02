@@ -1,0 +1,887 @@
+diff --git a/backend/alerte_recolte/config.py b/backend/alerte_recolte/config.py
+index 8ac3c2e..a0da583 100644
+--- a/backend/alerte_recolte/config.py
++++ b/backend/alerte_recolte/config.py
+@@ -8,14 +8,6 @@ from alerte_debut.config import JOUR_SEC_MM
+ RECOLTE = {
+     # Maturité indicative = semis + cycle de la variété (catalogue ISRA 2012). Choix de décision :
+     "avance_annonce_jours": 10,       # « la récolte approche » 10 jours avant la maturité
+-    # Retard de récolte. Choix de décision, à valider : au-delà de `retard_jours` jours après la
+-    # maturité, on ne dit plus « bon moment ». Valeur de départ : une récolte faite 10 jours après
+-    # la maturité physiologique a donné environ 30 ppb d'aflatoxine contre moins de 10 ppb à temps
+-    # (étude au Mozambique, Peanut/Groundnut Academy, Université de Géorgie).
+-    "retard_jours": 10,
+-    # Choix de décision, à valider : au-delà de `fin_campagne_jours` jours après la maturité, la
+-    # campagne est considérée comme terminée (plants desséchés, gousses restées en terre).
+-    "fin_campagne_jours": 30,
+     # Jours secs voulus à partir de l'arrachage : CIRAD (Martin et al. 1999), 10 à 12 %
+     # d'humidité en moins de quatre jours après le déterrage des gousses.
+     "sechage_jours": 4,
+@@ -25,13 +17,13 @@ RECOLTE = {
+     # « moyen » de FEWS NET). Classes FEWS NET : < 0,50 échec, 0,50-0,60 mauvais, 0,60-0,80
+     # médiocre, 0,80-0,95 moyen, 0,95-0,99 bon, >= 0,99 très bon.
+     "wrsi_suffisant": 0.80,
+-    # Test de maturité annoncé à l'agriculteur : Clavel et al. 2013 (CIRAD, ISRA, Asprodeb),
+-    # Cahiers Agricultures 22(3) : test colorimétrique de l'intérieur des coques.
+-    # Seuil de 70 % : provisoire (fiche technique du Bénin : 70 à 80 % ; États-Unis : 70 %).
++    # Test de maturité annoncé à l'agriculteur. Méthode (couleur de l'intérieur des coques) :
++    # Clavel et al. 2013 (CIRAD, ISRA, Asprodeb), Cahiers Agricultures 22(3) ; l'article ne chiffre
++    # pas de seuil. Seuil de 70 à 80 % : IFDC, fiche « Itinéraire technique de l'arachide ».
+     "test_maturite": {
+         "nom": "Test de la couleur de l'intérieur des coques",
+-        "consigne": ("Arrachez quelques plants pris à plusieurs endroits du champ et ouvrez les "
+-                     "gousses : l'intérieur de la coque doit être foncé (brunâtre)."),
++        "consigne": ("Arrachez quelques plants à plusieurs endroits du champ et ouvrez les gousses. "
++                     "Si 70 à 80 % ont l'intérieur de la coque brunâtre, elles sont mûres."),
+         "seuil_pct": 70,
+     },
+ }
+diff --git a/backend/alerte_recolte/regles.py b/backend/alerte_recolte/regles.py
+index 0f51410..a1cfe58 100644
+--- a/backend/alerte_recolte/regles.py
++++ b/backend/alerte_recolte/regles.py
+@@ -1,14 +1,12 @@
+-"""Règles de l'alerte de récolte de l'arachide.
+-
+-Trois conditions, tirées des règles validées (paramètres et sources dans config.RECOLTE) :
+-  1. le cycle de la variété est atteint (semis + cycle = date de maturité indicative) ;
+-  2. aucune pluie n'est annoncée pendant `sechage_jours` jours à partir d'aujourd'hui ;
+-  3. la culture a reçu assez d'eau pendant le cycle (WRSI du bilan hydrique).
+-Après la maturité, le conseil change avec le retard : « bon moment » jusqu'à `retard_jours`, puis
+-« en retard », puis « campagne terminée » après `fin_campagne_jours`.
+-La condition 3 ne bloque pas l'alerte : elle change le message, car une campagne sèche augmente
+-le risque d'aflatoxine (Martin et al. 1999) et l'agriculteur doit être prévenu quand même.
+-L'alerte annonce toujours le test sénégalais de maturité (couleur de l'intérieur des coques).
++"""Règles de l'alerte de récolte.
++
++Deux moments :
++  1. avant la fin du cycle : « dans N jours, votre culture atteindra son cycle » (annonce 10 jours
++     avant, choix de décision) ;
++  2. cycle atteint (semis + cycle de la variété) : eau reçue d'après l'estimation (WRSI), jours sans
++     pluie prévus, et vérification de la maturité sur le terrain.
++Il n'y a ni « retard » ni « campagne terminée » : le message reste jusqu'à ce que l'agriculteur
++termine sa campagne.
+ """
+ from datetime import date, timedelta
+ 
+@@ -46,104 +44,99 @@ def bilan_eau(wrsi):
+             "suffisante": wrsi >= RECOLTE["wrsi_suffisant"]}
+ 
+ 
+-def controle_pluie(pluie_aujourdhui, previsions, aujourdhui):
+-    """Pluie sur les `sechage_jours` jours à partir d'aujourd'hui (aujourd'hui compris).
++def controle_pluie(pluie_aujourdhui, previsions, aujourdhui, n=None):
++    """Pluie sur les `n` jours (défaut : `sechage_jours`) à partir d'aujourd'hui (compris).
+ 
+     previsions : jours à venir, [{"date": "AAAA-MM-JJ", "mm": ...}]. Un jour dont la pluie n'est
+     pas connue n'est jamais considéré comme sec : « complet » reste False.
++    « jours_secs » : jours secs connus à la suite à partir d'aujourd'hui, sur toute la prévision.
+     """
+-    n, seuil = RECOLTE["sechage_jours"], RECOLTE["pluie_jour_mm"]
+-    jours = [(aujourdhui, pluie_aujourdhui)]
+-    jours += [(_date(p["date"]), p["mm"]) for p in previsions]
+-    jours = [(d, mm) for d, mm in jours if aujourdhui <= d < aujourdhui + timedelta(days=n)]
+-    connus = [(d, mm) for d, mm in jours if mm is not None]
++    n, seuil = n or RECOLTE["sechage_jours"], RECOLTE["pluie_jour_mm"]
++    par_jour = {_date(p["date"]): p["mm"] for p in previsions}
++    par_jour[aujourdhui] = pluie_aujourdhui
++    connus = [(d, mm) for d, mm in sorted(par_jour.items())
++              if aujourdhui <= d < aujourdhui + timedelta(days=n) and mm is not None]
+     pluvieux = [d for d, mm in connus if mm >= seuil]
+-    return {"jours_connus": len(connus), "complet": len(connus) == n,
++    secs = 0
++    while True:
++        mm = par_jour.get(aujourdhui + timedelta(days=secs))
++        if mm is None or mm >= seuil:
++            break
++        secs += 1
++    return {"jours_connus": len(connus), "complet": len(connus) == n, "jours_secs": secs,
+             "pluie_annoncee": bool(pluvieux),
+             "premier_jour_pluvieux": pluvieux[0] if pluvieux else None}
+ 
+ 
++def message_avant_cycle(reste, fin_cycle):
++    """(statut, message) avant la fin du cycle."""
++    if reste > RECOLTE["avance_annonce_jours"]:
++        return "croissance", f"Votre culture atteindra son cycle le {_fr(fin_cycle)}."
++    return "approche", (f"Dans {reste} jour{'s' if reste > 1 else ''}, le {_fr(fin_cycle)}, votre culture "
++                        f"atteindra son cycle. Préparez-vous à vérifier sa maturité.")
++
++
++def message_cycle_atteint(pluie, eau, aujourdhui, arachide=False):
++    """(niveau, message) une fois le cycle atteint. pluie : résultat de controle_pluie."""
++    message = "Votre culture a atteint son cycle."
++    manque = eau["suffisante"] is False
++    if eau["suffisante"]:
++        message += " D'après notre estimation, elle a reçu assez d'eau."
++    elif manque:
++        message += " D'après notre estimation, elle a manqué d'eau."
++        if arachide:
++            message += " Cela augmente le risque d'aflatoxine : ne tardez pas."
++    if pluie["pluie_annoncee"]:
++        jour = pluie["premier_jour_pluvieux"]
++        debut = "Il pleut aujourd'hui" if jour == aujourdhui else f"De la pluie est prévue le {_fr(jour)}"
++        return "attention", f"{message} {debut} : vérifiez votre culture et attendez un temps sec."
++    if not pluie["complet"]:
++        return "attention", f"{message} Les prévisions sont incomplètes : vérifiez la météo avant de récolter."
++    x = pluie["jours_secs"]
++    message += (f" Aucune pluie n'est prévue pendant {x} jour{'s' if x > 1 else ''}. Vérifiez sur le terrain ; "
++                f"si elle est mûre, récoltez dans cet intervalle.")
++    return ("attention" if manque else "bon"), message
++
++
++def resultat_recolte(statut, niveau, message, fin_cycle, reste, pluie, eau, test, regle):
++    """Forme commune de la réponse, pour toutes les cultures."""
++    premier = pluie["premier_jour_pluvieux"]
++    return {
++        "statut": statut,
++        "niveau": niveau,
++        "date_maturite": fin_cycle.isoformat(),
++        "jours_avant_maturite": max(0, reste),
++        "jours_depuis_maturite": max(0, -reste),
++        "pluie": {"annoncee": pluie["pluie_annoncee"], "prevision_complete": pluie["complet"],
++                  "premier_jour_pluvieux": premier.isoformat() if premier else None},
++        "eau": eau,
++        "test_maturite": test,
++        "regle": regle,
++        "message": message,
++    }
++
++
+ def evaluer_recolte(semis, cycle, pluie_aujourdhui, previsions, wrsi=None, aujourdhui=None):
+-    """Statut de la récolte et conseil du jour.
++    """Statut de la récolte de l'arachide et message du jour.
+ 
+     semis : date de semis réelle. cycle : durée de la variété (jours).
+     pluie_aujourdhui : pluie du jour (mm). previsions : jours à venir (voir controle_pluie).
+     wrsi : indice de satisfaction des besoins en eau de la campagne (0 à 1), ou None.
+-    Statuts : croissance, approche, maturite, retard, campagne_terminee.
++    Statuts : croissance, approche, maturite.
+     """
+     semis = _date(semis)
+     auj = _date(aujourdhui) if aujourdhui is not None else date.today()
+-    maturite = semis + timedelta(days=cycle)
+-    reste = (maturite - auj).days
+-    n = RECOLTE["sechage_jours"]
+-    test = RECOLTE["test_maturite"]
++    fin_cycle = semis + timedelta(days=cycle)
++    reste = (fin_cycle - auj).days
+     eau = bilan_eau(wrsi)
+     pluie = controle_pluie(pluie_aujourdhui, previsions, auj)
+-    manque_eau = eau["suffisante"] is False
+-    consigne = (f" {test['nom']} : {test['consigne']} "
+-                f"La récolte est conseillée à partir de {test['seuil_pct']} % de gousses mûres.")
+-
+-    if reste > RECOLTE["avance_annonce_jours"]:
+-        statut, niveau = "croissance", "info"
+-        message = f"Récolte prévue à partir du {_fr(maturite)} (date indicative)."
+-    elif reste > 0:
+-        statut, niveau = "approche", "info"
+-        message = (f"La récolte approche : date de maturité indicative le {_fr(maturite)} "
+-                   f"(dans {reste} jour{'s' if reste > 1 else ''}). Préparez le contrôle de maturité.")
+-        message += consigne
+-    elif -reste > RECOLTE["fin_campagne_jours"]:
+-        # Très longtemps après la maturité : on ne conseille plus un « bon moment ».
+-        statut, niveau = "campagne_terminee", "info"
+-        message = (f"La campagne est sans doute terminée : la maturité indicative était le "
+-                   f"{_fr(maturite)}, il y a {-reste} jours. Si vous n'avez pas encore récolté, "
+-                   f"arrachez sans attendre et triez les gousses abîmées ; sinon, vous pouvez "
+-                   f"terminer la campagne.")
+-    elif -reste > RECOLTE["retard_jours"]:
+-        statut, niveau = "retard", "attention"
+-        message = (f"Récolte en retard de {-reste} jours (maturité indicative le {_fr(maturite)}). "
+-                   f"Arrachez dès que possible : chaque jour de retard augmente les pertes de "
+-                   f"gousses et le risque d'aflatoxine.")
+-        if pluie["pluie_annoncee"]:
+-            message += (f" De la pluie est annoncée le {_fr(pluie['premier_jour_pluvieux'])} : "
+-                        f"profitez du premier créneau sec.")
+-        elif not pluie["complet"]:
+-            message += " Vérifiez la météo avant d'arracher."
+-        message += consigne
++    if reste > 0:
++        niveau = "info"
++        statut, message = message_avant_cycle(reste, fin_cycle)
+     else:
+         statut = "maturite"
+-        if pluie["pluie_annoncee"]:
+-            niveau = "attention"
+-            message = (f"Date de maturité atteinte, mais de la pluie est annoncée le "
+-                       f"{_fr(pluie['premier_jour_pluvieux'])}. Attendez un créneau sec avant d'arracher.")
+-            if manque_eau:
+-                message += (" Ne tardez pas ensuite : le manque d'eau de la campagne "
+-                            "augmente le risque d'aflatoxine.")
+-        elif not pluie["complet"]:
+-            niveau = "attention"
+-            message = (f"Date de maturité atteinte. Les prévisions ne permettent pas de confirmer "
+-                       f"{n} jours secs : vérifiez la météo avant d'arracher.")
+-        elif manque_eau:
+-            niveau = "attention"
+-            message = (f"Aucune pluie annoncée pendant {n} jours : ne retardez pas la récolte, "
+-                       f"le manque d'eau de la campagne augmente le risque d'aflatoxine.")
+-        else:
+-            niveau = "bon"
+-            message = f"Bon moment pour arracher : aucune pluie annoncée pendant {n} jours."
+-        message += consigne
+-
+-    return {
+-        "statut": statut,
+-        "niveau": niveau,
+-        "date_maturite": maturite.isoformat(),
+-        "jours_avant_maturite": max(0, reste),
+-        "jours_depuis_maturite": max(0, -reste),
+-        "pluie": {"annoncee": pluie["pluie_annoncee"], "prevision_complete": pluie["complet"],
+-                  "premier_jour_pluvieux": (pluie["premier_jour_pluvieux"].isoformat()
+-                                            if pluie["premier_jour_pluvieux"] else None)},
+-        "eau": eau,
+-        "test_maturite": test,
+-        "regle": {k: RECOLTE[k] for k in ("sechage_jours", "pluie_jour_mm", "wrsi_suffisant",
+-                                          "avance_annonce_jours", "retard_jours",
+-                                          "fin_campagne_jours")},
+-        "message": message,
+-    }
+\ No newline at end of file
++        niveau, message = message_cycle_atteint(pluie, eau, auj, arachide=True)
++    regle = {k: RECOLTE[k] for k in ("sechage_jours", "pluie_jour_mm", "wrsi_suffisant",
++                                     "avance_annonce_jours")}
++    return resultat_recolte(statut, niveau, message, fin_cycle, reste, pluie, eau,
++                            RECOLTE["test_maturite"], regle)
+diff --git a/backend/alerte_recolte/regles_cereales.py b/backend/alerte_recolte/regles_cereales.py
+index b217b27..ba5a678 100644
+--- a/backend/alerte_recolte/regles_cereales.py
++++ b/backend/alerte_recolte/regles_cereales.py
+@@ -4,15 +4,15 @@ Signes de maturité et humidité de récolte : FAO, « L'après-récolte des gra
+ (https://www.fao.org/4/t0522f/T0522F02.htm) ; récolte 10 à 15 jours après la maturité physiologique.
+ Stockage : FAO (https://www.fao.org/4/T0522E/T0522E09.htm), maïs 13 %, sorgho 12,5 %.
+ L'application ne mesure pas l'humidité : elle demande à l'agriculteur de vérifier les signes.
+-Choix de décision sans source : annonce 10 jours avant, « retard » 30 jours après le cycle (comme le mil).
++Messages : les mêmes que pour l'arachide (voir regles.py).
+ """
+ from datetime import date, timedelta
+ 
+-from .regles import _date, _fr, bilan_eau
++from .regles import (_date, bilan_eau, controle_pluie, message_avant_cycle, message_cycle_atteint,
++                     resultat_recolte)
+ 
+ REGLE = {
+     "avance_annonce_jours": 10,
+-    "retard_apres_jours": 30,
+     "sechage_jours": 1,  # couper un jour sans pluie
+     "pluie_jour_mm": 1,
+     "wrsi_suffisant": 0.80,
+@@ -26,52 +26,27 @@ CEREALES = {
+ }
+ 
+ 
+-def evaluer_recolte_cereale(culture, semis, cycle, pluie_aujourdhui, wrsi=None, aujourdhui=None):
++def evaluer_recolte_cereale(culture, semis, cycle, pluie_aujourdhui, previsions=(), wrsi=None,
++                            aujourdhui=None):
+     c = CEREALES[culture]
+     semis = _date(semis)
+     auj = _date(aujourdhui) if aujourdhui is not None else date.today()
+-    maturite = semis + timedelta(days=cycle)
+-    limite = maturite + timedelta(days=REGLE["retard_apres_jours"])
+-    reste = (maturite - auj).days
+-    connue = pluie_aujourdhui is not None
+-    pluie = connue and pluie_aujourdhui >= REGLE["pluie_jour_mm"]
+-
+-    if reste > REGLE["avance_annonce_jours"]:
+-        statut, niveau = "croissance", "info"
+-        message = f"Vérification de la maturité du {c['nom']} à partir du {_fr(maturite)}."
+-    elif reste > 0:
+-        statut, niveau = "approche", "info"
+-        message = f"La récolte approche : dans {reste} jour{'s' if reste > 1 else ''}, vérifiez la maturité."
++    fin_cycle = semis + timedelta(days=cycle)
++    reste = (fin_cycle - auj).days
++    eau = bilan_eau(wrsi)
++    pluie = controle_pluie(pluie_aujourdhui, previsions, auj, REGLE["sechage_jours"])
++    if reste > 0:
++        niveau = "info"
++        statut, message = message_avant_cycle(reste, fin_cycle)
+     else:
+-        statut = "maturite" if auj <= limite else "retard"
+-        niveau = "bon" if statut == "maturite" else "attention"
+-        message = f"Vérifiez : {c['signes']}."
+-        if statut == "retard":
+-            message = f"Récolte en retard. {message}"
+-        if pluie:
+-            niveau, message = "attention", f"{message} Il pleut aujourd'hui : ne coupez pas."
+-        elif not connue:
+-            niveau, message = "attention", f"{message} Vérifiez la météo avant de couper."
+-        else:
+-            message += " Si ces signes sont là, récoltez un jour sans pluie."
+-
+-    return {
+-        "culture": culture,
+-        "statut": statut,
+-        "niveau": niveau,
+-        "date_maturite": maturite.isoformat(),
+-        "jours_avant_maturite": max(0, reste),
+-        "jours_depuis_maturite": max(0, -reste),
+-        "pluie": {"annoncee": bool(pluie), "prevision_complete": connue,
+-                  "premier_jour_pluvieux": auj.isoformat() if pluie else None},
+-        "eau": bilan_eau(wrsi),
+-        "test_maturite": {
+-            "nom": "Signes de maturité",
+-            "consigne": (f"Regardez plusieurs endroits du champ : {c['signes']}. La récolte se fait en général "
+-                         f"10 à 15 jours après la maturité. Séchez jusqu'à {c['stockage']} d'humidité au plus "
+-                         "avant le stockage."),
+-            "seuil_pct": None,
+-        },
+-        "regle": dict(REGLE),
+-        "message": message,
++        statut = "maturite"
++        niveau, message = message_cycle_atteint(pluie, eau, auj)
++    test = {
++        "nom": "Signes de maturité",
++        "consigne": (f"Regardez plusieurs endroits du champ : {c['signes']}. En général, la récolte se fait "
++                     f"10 à 15 jours après la maturité du grain. Séchez jusqu'à {c['stockage']} d'humidité "
++                     "au plus avant le stockage."),
++        "seuil_pct": None,
+     }
++    return {"culture": culture,
++            **resultat_recolte(statut, niveau, message, fin_cycle, reste, pluie, eau, test, dict(REGLE))}
+diff --git a/backend/alerte_recolte/regles_mil.py b/backend/alerte_recolte/regles_mil.py
+index 34789d3..22445e5 100644
+--- a/backend/alerte_recolte/regles_mil.py
++++ b/backend/alerte_recolte/regles_mil.py
+@@ -1,17 +1,16 @@
+ """Règles de l'alerte de récolte du mil.
+ 
+-  1. À partir du cycle minimum de la variété (catalogue officiel), l'agriculteur vérifie si le grain
+-     est dur (stades laiteux, pâteux puis dur : ISRA).
+-  2. Grain dur : séchage sur pied de 15 à 30 jours (FAO, pratique au Sénégal).
+-  3. Coupe quand il ne pleut pas, puis séchage des épis 7 à 15 jours, 13 % d'humidité au plus (FAO).
++Le cycle retenu est le cycle minimum de la variété (catalogue officiel) : à partir de là,
++l'agriculteur vérifie si le grain est dur. Messages : les mêmes que pour l'arachide (regles.py).
++Séchage sur pied 15 à 30 jours et des épis 7 à 15 jours : attribué à la FAO, à revérifier.
+ """
+ from datetime import date, timedelta
+ 
+-from .regles import _date, _fr, bilan_eau
++from .regles import (_date, bilan_eau, controle_pluie, message_avant_cycle, message_cycle_atteint,
++                     resultat_recolte)
+ 
+ MIL = {
+     "avance_annonce_jours": 10,   # « la récolte approche » : même choix que pour l'arachide
+-    "sur_pied_max_jours": 30,     # FAO (Sénégal) : 15 à 30 jours de séchage sur pied
+     "sechage_jours": 1,           # la règle retenue est « couper quand il ne pleut pas »
+     "pluie_jour_mm": 1,
+     "wrsi_suffisant": 0.80,       # même choix de décision que pour l'arachide (classes FEWS NET)
+@@ -26,50 +25,18 @@ TEST = {
+ }
+ 
+ 
+-def evaluer_recolte_mil(semis, cycle_min, cycle_max, pluie_aujourdhui, wrsi=None, aujourdhui=None):
++def evaluer_recolte_mil(semis, cycle_min, pluie_aujourdhui, previsions=(), wrsi=None, aujourdhui=None):
+     semis = _date(semis)
+     auj = _date(aujourdhui) if aujourdhui is not None else date.today()
+-    verification = semis + timedelta(days=cycle_min)
+-    limite = semis + timedelta(days=cycle_max + MIL["sur_pied_max_jours"])
+-    reste = (verification - auj).days
+-    connue = pluie_aujourdhui is not None
+-    pluie = connue and pluie_aujourdhui >= MIL["pluie_jour_mm"]
+-
+-    if reste > MIL["avance_annonce_jours"]:
+-        statut, niveau = "croissance", "info"
+-        message = f"Vérification de la maturité du mil à partir du {_fr(verification)}."
+-    elif reste > 0:
+-        statut, niveau = "approche", "info"
+-        message = (f"La récolte approche : vérifiez si le grain est dur à partir du {_fr(verification)} "
+-                   f"(dans {reste} jour{'s' if reste > 1 else ''}).")
+-    elif auj <= limite:
+-        statut = "maturite"
+-        message = "Votre mil est peut-être mûr : écrasez quelques grains pour vérifier qu'ils sont durs."
+-        if pluie:
+-            niveau = "attention"
+-            message += " Il pleut aujourd'hui : ne coupez pas."
+-        elif not connue:
+-            niveau = "attention"
+-            message += " Vérifiez la météo avant de couper."
+-        else:
+-            niveau = "bon"
+-            message += " S'il est mûr et séché sur pied, vous pouvez couper un jour sans pluie."
++    fin_cycle = semis + timedelta(days=cycle_min)
++    reste = (fin_cycle - auj).days
++    eau = bilan_eau(wrsi)
++    pluie = controle_pluie(pluie_aujourdhui, previsions, auj, MIL["sechage_jours"])
++    if reste > 0:
++        niveau = "info"
++        statut, message = message_avant_cycle(reste, fin_cycle)
+     else:
+-        statut, niveau = "retard", "attention"
+-        message = (f"Le cycle et les 30 jours de séchage sur pied sont dépassés depuis le {_fr(limite)}. "
+-                   "Si le grain est dur et les épis secs, coupez au prochain jour sans pluie.")
+-
+-    return {
+-        "culture": "mil",
+-        "statut": statut,
+-        "niveau": niveau,
+-        "date_maturite": verification.isoformat(),
+-        "jours_avant_maturite": max(0, reste),
+-        "jours_depuis_maturite": max(0, -reste),
+-        "pluie": {"annoncee": bool(pluie), "prevision_complete": connue,
+-                  "premier_jour_pluvieux": auj.isoformat() if pluie else None},
+-        "eau": bilan_eau(wrsi),
+-        "test_maturite": TEST,
+-        "regle": dict(MIL),
+-        "message": message,
+-    }
++        statut = "maturite"
++        niveau, message = message_cycle_atteint(pluie, eau, auj)
++    return {"culture": "mil",
++            **resultat_recolte(statut, niveau, message, fin_cycle, reste, pluie, eau, TEST, dict(MIL))}
+diff --git a/backend/alerte_recolte/test_cereales.py b/backend/alerte_recolte/test_cereales.py
+index 8f95c76..a116645 100644
+--- a/backend/alerte_recolte/test_cereales.py
++++ b/backend/alerte_recolte/test_cereales.py
+@@ -13,13 +13,13 @@ def _r(culture, jours, pluie=0):
+ 
+ class RecolteCerealeTests(SimpleTestCase):
+     def test_statuts(self):
+-        for jours, statut in ((50, "croissance"), (85, "approche"), (90, "maturite"), (120, "maturite"), (121, "retard")):
++        for jours, statut in ((50, "croissance"), (85, "approche"), (90, "maturite"), (120, "maturite"), (121, "maturite")):
+             self.assertEqual(_r("mais", jours)["statut"], statut)
+ 
+     def test_signes_propres_a_chaque_culture(self):
+-        self.assertIn("point noir", _r("mais", 90)["message"])
+-        self.assertNotIn("point noir", _r("sorgho", 90)["message"])
++        self.assertIn("point noir", _r("mais", 90)["test_maturite"]["consigne"])
++        self.assertNotIn("point noir", _r("sorgho", 90)["test_maturite"]["consigne"])
+ 
+     def test_pluie_ou_meteo_inconnue(self):
+-        self.assertIn("ne coupez pas", _r("sorgho", 90, 5)["message"])
+-        self.assertIn("Vérifiez la météo", _r("sorgho", 90, None)["message"])
++        self.assertIn("attendez un temps sec", _r("sorgho", 90, 5)["message"])
++        self.assertIn("vérifiez la météo", _r("sorgho", 90, None)["message"])
+diff --git a/backend/alerte_recolte/test_regles.py b/backend/alerte_recolte/test_regles.py
+index 42c45b3..a35172a 100644
+--- a/backend/alerte_recolte/test_regles.py
++++ b/backend/alerte_recolte/test_regles.py
+@@ -40,21 +40,27 @@ class TestStatut(SimpleTestCase):
+ 
+     def test_approche_annonce_le_test(self):
+         r = evaluer(date(2026, 9, 25))
+-        self.assertIn("intérieur de la coque", r["message"])
++        self.assertIn("Dans 4 jours, le 29 septembre", r["message"])
++        self.assertIn("intérieur de la coque", r["test_maturite"]["consigne"])
+         self.assertEqual(r["test_maturite"]["seuil_pct"], 70)
+ 
+ 
+ class TestMaturite(SimpleTestCase):
+-    def test_bon_moment(self):
++    def test_cycle_atteint_avec_assez_d_eau(self):
+         r = evaluer(MATURITE, wrsi=0.90)
+         self.assertEqual(r["niveau"], "bon")
+-        self.assertIn("Bon moment", r["message"])
+-        self.assertIn("intérieur de la coque", r["message"])
++        self.assertIn("a atteint son cycle", r["message"])
++        self.assertIn("reçu assez d'eau", r["message"])
++        self.assertIn("Aucune pluie n'est prévue pendant 4 jours", r["message"])
+ 
+-    def test_bon_moment_sans_bilan_hydrique(self):
++    def test_nombre_de_jours_secs_prevus(self):
++        r = evaluer(MATURITE, mms=(0.0, 0.0, 0.0, 0.0, 0.0, 8.0))
++        self.assertIn("pendant 6 jours", r["message"])
++
++    def test_sans_bilan_hydrique_on_ne_dit_rien_sur_l_eau(self):
+         r = evaluer(MATURITE, wrsi=None)
+         self.assertEqual(r["niveau"], "bon")
+-        self.assertFalse(r["eau"]["disponible"])
++        self.assertNotIn("d'eau", r["message"])
+ 
+     def test_pluie_aujourdhui(self):
+         r = evaluer(MATURITE, pluie_auj=3.0)
+@@ -67,7 +73,7 @@ class TestMaturite(SimpleTestCase):
+         self.assertTrue(r["pluie"]["annoncee"])
+         self.assertEqual(r["pluie"]["premier_jour_pluvieux"], "2026-10-02")
+         self.assertIn("2 octobre", r["message"])
+-        self.assertIn("Attendez un créneau sec", r["message"])
++        self.assertIn("attendez un temps sec", r["message"])
+ 
+     def test_pluie_au_dela_de_4_jours_ne_compte_pas(self):
+         r = evaluer_recolte(SEMIS, 90, 0.0, prevoir(date(2026, 9, 30), [0, 0, 0, 20]),
+@@ -97,52 +103,20 @@ class TestMaturite(SimpleTestCase):
+         self.assertEqual(r["statut"], "maturite")
+         self.assertEqual(r["niveau"], "attention")
+         self.assertFalse(r["eau"]["suffisante"])
+-        self.assertIn("ne retardez pas la récolte", r["message"])
++        self.assertIn("manqué d'eau", r["message"])
+         self.assertIn("aflatoxine", r["message"])
+ 
+     def test_manque_d_eau_et_pluie(self):
+         r = evaluer(MATURITE, mms=(15.0, 0.0, 0.0), wrsi=0.60)
+-        self.assertIn("Attendez un créneau sec", r["message"])
++        self.assertIn("attendez un temps sec", r["message"])
+         self.assertIn("aflatoxine", r["message"])
+ 
+-    def test_retard_apres_maturite(self):
+-        r = evaluer(date(2026, 10, 15), wrsi=0.90)
+-        self.assertEqual(r["statut"], "retard")
+-        self.assertEqual(r["jours_depuis_maturite"], 16)
+-
+-
+-class TestRetard(SimpleTestCase):
+-    def test_limites_du_retard(self):
+-        n, f = RECOLTE["retard_jours"], RECOLTE["fin_campagne_jours"]
+-        self.assertEqual(evaluer(MATURITE + timedelta(days=n))["statut"], "maturite")
+-        self.assertEqual(evaluer(MATURITE + timedelta(days=n + 1))["statut"], "retard")
+-        self.assertEqual(evaluer(MATURITE + timedelta(days=f))["statut"], "retard")
+-        self.assertEqual(evaluer(MATURITE + timedelta(days=f + 1))["statut"], "campagne_terminee")
+-
+-    def test_retard_jamais_bon_moment(self):
+-        r = evaluer(date(2026, 10, 15), wrsi=0.90)
+-        self.assertEqual(r["niveau"], "attention")
+-        self.assertNotIn("Bon moment", r["message"])
+-        self.assertIn("en retard de 16 jours", r["message"])
+-        self.assertIn("aflatoxine", r["message"])
+-
+-    def test_retard_avec_pluie_annoncee(self):
+-        r = evaluer(date(2026, 10, 15), mms=(12.0, 0.0, 0.0))
+-        self.assertIn("premier créneau sec", r["message"])
+-
+-    def test_campagne_terminee_le_cas_de_decembre(self):
+-        # Semis du 1er juillet, cycle de 90 jours, consulté le 16 décembre
+-        r = evaluer(date(2026, 12, 16), wrsi=0.90)
+-        self.assertEqual(r["statut"], "campagne_terminee")
+-        self.assertNotEqual(r["niveau"], "bon")
+-        self.assertNotIn("Bon moment", r["message"])
+-        self.assertIn("campagne est sans doute terminée", r["message"])
+-        self.assertEqual(r["jours_depuis_maturite"], 78)
+-
+-    def test_regle_expose_les_seuils(self):
+-        r = evaluer(MATURITE)
+-        self.assertEqual(r["regle"]["retard_jours"], RECOLTE["retard_jours"])
+-        self.assertEqual(r["regle"]["fin_campagne_jours"], RECOLTE["fin_campagne_jours"])
++    def test_pas_de_retard_ni_de_campagne_terminee(self):
++        for jour in (date(2026, 10, 15), date(2026, 12, 16)):
++            r = evaluer(jour, wrsi=0.90)
++            self.assertEqual(r["statut"], "maturite")
++            self.assertIn("a atteint son cycle", r["message"])
++            self.assertNotIn("retard", r["message"])
+ 
+ 
+ class TestEau(SimpleTestCase):
+diff --git a/backend/alerte_recolte/test_views.py b/backend/alerte_recolte/test_views.py
+index 35dea69..d294741 100644
+--- a/backend/alerte_recolte/test_views.py
++++ b/backend/alerte_recolte/test_views.py
+@@ -34,12 +34,7 @@ class TestRecolteView(SimpleTestCase):
+         self.assertEqual(r.status_code, 200)
+         self.assertEqual(r.data["statut"], "maturite")
+         self.assertEqual(r.data["niveau"], "bon")
+-
+-    def test_eau_du_sol_pour_l_arachide(self):
+-        modele = {"epuisement": {"sableux": {"mediane": "10-30"}, "fin": {"mediane": "11-01"}}}
+-        with patch("alerte_recolte.views.charger_modele", return_value=modele):
+-            r = self.appeler_vue(self.base())
+-        self.assertEqual(r.data["eau_sol"], {"sableux": "10-30", "fin": "11-01"})
++        self.assertIn("a atteint son cycle", r.data["message"])
+ 
+     def test_connexion_obligatoire(self):
+         self.assertIn(self.appeler_vue(self.base(), connecte=False).status_code, (401, 403))
+diff --git a/backend/alerte_recolte/views.py b/backend/alerte_recolte/views.py
+index 8b10f95..66cec16 100644
+--- a/backend/alerte_recolte/views.py
++++ b/backend/alerte_recolte/views.py
+@@ -6,7 +6,6 @@ from rest_framework.permissions import IsAuthenticated
+ from rest_framework.response import Response
+ from rest_framework.views import APIView
+ 
+-from alerte_debut.views import charger_modele
+ from alerte_debut.zone import appeler  # météo et pluviométrie d'une position (avec cache)
+ from exploitation.acces import campagne_de, position_de
+ from pauses_seches import suivi
+@@ -72,27 +71,16 @@ class RecolteView(APIView):
+         if not (pluvio.get("ok") and meteo.get("ok")):
+             return Response({"ok": False, "erreur": "Météo indisponible pour le moment."})
+         wrsi = self._wrsi(campagne, variete, position, semis, cycle, culture)
++        previsions = meteo["previsions"]
+         if culture == "mil":
+-            resultat = evaluer_recolte_mil(semis, min(campagne.variete.cycle_min, cycle), cycle,
+-                                           pluvio["pluie_jour"], wrsi=wrsi)
++            resultat = evaluer_recolte_mil(semis, min(campagne.variete.cycle_min, cycle),
++                                           pluvio["pluie_jour"], previsions, wrsi=wrsi)
+         elif culture in CEREALES:
+-            resultat = evaluer_recolte_cereale(culture, semis, cycle, pluvio["pluie_jour"], wrsi=wrsi)
++            resultat = evaluer_recolte_cereale(culture, semis, cycle, pluvio["pluie_jour"], previsions, wrsi=wrsi)
+         else:
+-            resultat = evaluer_recolte(semis, cycle, pluvio["pluie_jour"], meteo["previsions"], wrsi=wrsi)
++            resultat = evaluer_recolte(semis, cycle, pluvio["pluie_jour"], previsions, wrsi=wrsi)
+         rendement = bilan_rendement(culture, wrsi, date.today() >= semis + timedelta(days=cycle))
+-        return Response({"ok": True, **resultat, "rendement": rendement, "eau_sol": self._eau_sol(culture)})
+-
+-    @staticmethod
+-    def _eau_sol(culture):
+-        """Date habituelle d'épuisement de l'eau du sol à Kaolack (information), ou None.
+-        Calculée avec les coefficients de l'arachide : rien pour les autres cultures."""
+-        if culture != "arachide":
+-            return None
+-        try:
+-            epuisement = charger_modele()["epuisement"]
+-        except (FileNotFoundError, KeyError):
+-            return None
+-        return {sol: epuisement[sol]["mediane"] for sol in ("sableux", "fin")}
++        return Response({"ok": True, **resultat, "rendement": rendement})
+ 
+     @staticmethod
+     def _wrsi(campagne, variete, position, semis, cycle, culture):
+diff --git a/backend/exploitation/tests.py b/backend/exploitation/tests.py
+index f4931dd..e3ac414 100644
+--- a/backend/exploitation/tests.py
++++ b/backend/exploitation/tests.py
+@@ -226,16 +226,12 @@ class TestRoutesDeCalcul(Base):
+         self.assertEqual((r.data["eau"]["wrsi"], r.data["eau"]["disponible"]), (0.87, True))
+         calcul.assert_called_once_with(14.15, -16.07, "55-437", un_semis(), 90, date.today(), culture="arachide")
+ 
+-    def test_recolte_en_retard_pour_un_semis_ancien(self):
++    def test_recolte_d_un_semis_ancien_reste_au_cycle_atteint(self):
+         c = self.campagne()
+         with patch("alerte_recolte.views.suivi.wrsi_campagne", return_value=0.9):
+             r = self.recolte(campagne=c.pk)
+-        jours = (date.today() - (un_semis() + timedelta(days=90))).days
+-        attendu = "campagne_terminee" if jours > 30 else "retard" if jours > 10 else "maturite" if jours >= 0 else "croissance"
+-        self.assertEqual(r.data["statut"], attendu)
+-        if attendu in ("retard", "campagne_terminee"):
+-            self.assertNotEqual(r.data["niveau"], "bon")
+-            self.assertNotIn("Bon moment", r.data["message"])
++        attendu = "maturite" if date.today() >= un_semis() + timedelta(days=90) else ("croissance", "approche")
++        self.assertIn(r.data["statut"], attendu)
+ 
+     def test_recolte_sans_wrsi_si_le_bilan_est_en_panne(self):
+         c = self.campagne()
+diff --git a/backend/pauses_seches/test_mil.py b/backend/pauses_seches/test_mil.py
+index 25312cf..e3d95e8 100644
+--- a/backend/pauses_seches/test_mil.py
++++ b/backend/pauses_seches/test_mil.py
+@@ -61,15 +61,15 @@ class AlerteMil(SimpleTestCase):
+ 
+ class RecolteMil(SimpleTestCase):
+     def statut(self, jas, pluie=0):
+-        return evaluer_recolte_mil(SEMIS, 85, 95, pluie, aujourdhui=SEMIS + timedelta(days=jas))
++        return evaluer_recolte_mil(SEMIS, 85, pluie, aujourdhui=SEMIS + timedelta(days=jas))
+ 
+     def test_statuts(self):
+         for jas, attendu in ((40, "croissance"), (80, "approche"), (85, "maturite"),
+-                             (125, "maturite"), (126, "retard")):
++                             (125, "maturite"), (126, "maturite")):
+             self.assertEqual(self.statut(jas)["statut"], attendu, jas)
+ 
+     def test_pluie(self):
+-        self.assertIn("ne coupez pas", self.statut(90, pluie=5)["message"])
++        self.assertIn("attendez un temps sec", self.statut(90, pluie=5)["message"])
+ 
+     def test_pas_de_message_arachide(self):
+         for jas in (40, 80, 90, 130):
+diff --git a/client/src/components/SectionRecolte.jsx b/client/src/components/SectionRecolte.jsx
+index f71a44d..768cc71 100644
+--- a/client/src/components/SectionRecolte.jsx
++++ b/client/src/components/SectionRecolte.jsx
+@@ -3,38 +3,24 @@ import Etapes from './Etapes.jsx'
+ import { Appel } from './Widgets.jsx'
+ import { Carte, Icone, fr, jourMois } from './Cartes.jsx'
+ import { useBesoins } from '../lib/appels.js'
+-import { aujourdhuiIso, paramsCampagne, terminerCampagne, useExploitation, useRecolte } from '../lib/exploitation.js'
++import { aujourdhuiIso, paramsCampagne, useExploitation, useRecolte } from '../lib/exploitation.js'
+ import { nomCulture } from '../lib/cultures.js'
+ 
+ const jourLong = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+ const jourCourt = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })
+ const ecartJours = (a, b) => Math.round((new Date(`${a}T12:00:00`) - new Date(`${b}T12:00:00`)) / 86400000)
+ 
+-// « MM-JJ » → « 30 octobre »
+-const jourMoisLong = (mmjj) => new Date(`2001-${mmjj}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+-
+ const BON = 'bg-primary-container text-on-primary-container'
+ const ATTENTION = 'bg-warning-container text-on-warning-container'
+ const NEUTRE = 'bg-surface-container text-on-surface-variant'
+-const DANGER = 'bg-danger-container text-on-danger-container'
+ 
+-// Étiquette de l'état : le statut (croissance, approche, maturité, retard, campagne terminée) et le niveau
+-// (info, attention, bon) viennent de Django. Après la maturité, « bon moment » n'est dit que pendant `retard_jours`.
++// Étiquette de l'état : le statut (croissance, approche, cycle atteint) et le niveau viennent de Django.
+ function etiquette(r) {
+-  if (r.statut === 'campagne_terminee') return { texte: 'Campagne terminée ?', classe: NEUTRE }
+-  if (r.statut === 'retard') return { texte: 'Récolte en retard', classe: DANGER }
+-  if (r.statut === 'maturite')
+-    return r.niveau === 'bon' ? { texte: 'Maturité atteinte', classe: BON } : { texte: 'Maturité atteinte : attention', classe: ATTENTION }
++  if (r.statut === 'maturite') return { texte: 'Cycle atteint', classe: r.niveau === 'bon' ? BON : ATTENTION }
+   if (r.statut === 'approche') return { texte: 'Récolte proche', classe: NEUTRE }
+   return { texte: 'En croissance', classe: NEUTRE }
+ }
+ 
+-// Le message de Django se termine par la consigne du test de maturité : on l'affiche dans sa propre carte.
+-function sansTest(message, test) {
+-  const i = message.indexOf(`${test.nom} :`)
+-  return i > 0 ? message.slice(0, i).trim() : message
+-}
+-
+ // ---------------------------------------------------------------- résultat
+ 
+ function Avancement({ campagne, avance }) {
+@@ -77,8 +63,7 @@ function Contenu({ r, campagne }) {
+     : r.pluie.annoncee
+       ? { valeur: `Le ${jourMois(r.pluie.premier_jour_pluvieux)}`, sous: `pluie de ${fr(regle.pluie_jour_mm, 0)} mm ou plus` }
+       : { valeur: 'Aucune', sous: `pendant ${regle.sechage_jours} jours` }
+-  const apercu = sansTest(r.message, r.test_maturite)
+-  const montrerTest = ['approche', 'maturite', 'retard'].includes(r.statut)
++  const montrerTest = ['approche', 'maturite'].includes(r.statut)
+ 
+   return (
+     <>
+@@ -87,7 +72,7 @@ function Contenu({ r, campagne }) {
+           <h2 className="font-headline text-[15px] font-semibold">Récolte · {nomCulture(r.culture).toLowerCase()}</h2>
+           <span className={`px-2 py-0.5 rounded-md text-xs font-semibold text-right ${etat.classe}`}>{etat.texte}</span>
+         </div>
+-        <p className="text-sm">{apercu}</p>
++        <p className="text-sm">{r.message}</p>
+         <Avancement campagne={campagne} avance={regle.avance_annonce_jours} />
+         <div className="grid grid-cols-2 gap-2">
+           <div className="bg-surface-container-low rounded-xl p-3 flex flex-col gap-1">
+@@ -96,37 +81,13 @@ function Contenu({ r, campagne }) {
+             <span className="text-[15px] font-semibold">{jourLong(r.date_maturite)}</span>
+             <span className="text-xs text-on-surface-variant">{relatif}</span>
+           </div>
+-          {r.statut !== 'campagne_terminee' && (
+-            <div className="bg-surface-container-low rounded-xl p-3 flex flex-col gap-1">
+-              <Icone nom="rainy" className="text-secondary-green text-[20px]" />
+-              <span className="text-xs text-on-surface-variant">Pluie annoncée</span>
+-              <span className="text-[15px] font-semibold">{pluie.valeur}</span>
+-              <span className="text-xs text-on-surface-variant">{pluie.sous}</span>
+-            </div>
+-          )}
+-        </div>
+-        {r.statut === 'campagne_terminee' && (
+-          <div className="rounded-xl bg-surface-container p-3 flex flex-col gap-2">
+-            <p className="text-sm font-semibold">Avez-vous déjà récolté ce champ ?</p>
+-            <button onClick={() => terminerCampagne()} className="self-start min-h-11 px-4 rounded-xl bg-primary text-on-primary text-sm font-semibold">
+-              Oui, terminer la campagne
+-            </button>
+-            <p className="text-xs text-on-surface-variant">{r.culture !== 'arachide' ? 'Sinon, coupez au prochain jour sans pluie.' : 'Sinon, arrachez sans attendre et triez les gousses abîmées.'}</p>
+-          </div>
+-        )}
+-        {r.eau_sol && r.statut !== 'campagne_terminee' && (
+-          <div className="rounded-xl bg-surface-container-low p-3 flex flex-col gap-1">
+-            <span className="flex items-center gap-2 text-sm font-semibold">
+-              <Icone nom="water_drop" className="text-[20px]" />
+-              Eau dans le sol
+-            </span>
+-            <p className="text-sm">
+-              À Kaolack, les années passées, le sol n’avait plus d’eau vers le {jourMoisLong(r.eau_sol.sableux)} (sol sableux) ou le{' '}
+-              {jourMoisLong(r.eau_sol.fin)} (sol fin).
+-            </p>
+-            <p className="text-xs text-on-surface-variant">Date habituelle, pas une prévision pour cette année.</p>
++          <div className="bg-surface-container-low rounded-xl p-3 flex flex-col gap-1">
++            <Icone nom="rainy" className="text-secondary-green text-[20px]" />
++            <span className="text-xs text-on-surface-variant">Pluie annoncée</span>
++            <span className="text-[15px] font-semibold">{pluie.valeur}</span>
++            <span className="text-xs text-on-surface-variant">{pluie.sous}</span>
+           </div>
+-        )}
++        </div>
+         {montrerTest && (
+           <div className="rounded-xl bg-primary-container text-on-primary-container p-3 flex flex-col gap-1">
+             <span className="flex items-center gap-2 text-sm font-semibold">
+@@ -134,33 +95,13 @@ function Contenu({ r, campagne }) {
+               {r.test_maturite.nom}
+             </span>
+             <p className="text-sm">{r.test_maturite.consigne}</p>
+-            {r.test_maturite.seuil_pct != null && <p className="text-sm font-semibold">Récoltez à partir de {r.test_maturite.seuil_pct} % de gousses mûres.</p>}
+           </div>
+         )}
+-        {r.culture === 'mil' ? (
+-          <p className="text-xs text-on-surface-variant pt-3 border-t border-outline-variant">
+-            Règle : on commence à vérifier le grain au cycle minimum de la variété (catalogue officiel). Quand le grain est dur, le mil
+-            sèche sur pied 15 à 30 jours (FAO), puis on coupe un jour sans pluie et les épis sèchent 7 à 15 jours.
+-          </p>
+-        ) : r.culture !== 'arachide' ? (
+-          <p className="text-xs text-on-surface-variant pt-3 border-t border-outline-variant">
+-            Règle : à partir de la fin du cycle, on vérifie les signes de maturité (FAO), puis on récolte un jour sans pluie.
+-          </p>
+-        ) : (
+         <p className="text-xs text-on-surface-variant pt-3 border-t border-outline-variant">
+-            Règle : la maturité indicative est la date de semis plus le cycle de la variété ({campagne.cycle} jours). Une fois la
+-            maturité atteinte, on conseille d’arracher quand aucune pluie de {fr(regle.pluie_jour_mm, 0)} mm ou plus n’est annoncée pendant{' '}
+-            {regle.sechage_jours} jours, pour sécher les gousses au champ. Si l’eau reçue pendant la campagne est insuffisante
+-            (indice WRSI inférieur à {fr(regle.wrsi_suffisant, 2)}), l’alerte reste active mais conseille de ne pas tarder : le
+-            manque d’eau augmente le risque d’aflatoxine.
+-            {regle.retard_jours != null && (
+-              <>
+-                {' '}Au-delà de {regle.retard_jours} jours après la maturité, la récolte est dite en retard (risque d’aflatoxine et de
+-                pertes de gousses) ; au-delà de {regle.fin_campagne_jours} jours, la campagne est considérée comme terminée.
+-              </>
+-            )}
+-          </p>
+-        )}
++          Règle : le cycle est atteint à la date de semis plus la durée de la variété
++          {r.culture === 'mil' ? ' (cycle minimum pour le mil)' : ''}. L’eau reçue est une estimation (indice WRSI, assez à partir
++          de {fr(regle.wrsi_suffisant, 2)}) et la pluie vient des prévisions. La vérification dans le champ reste nécessaire.
++        </p>
+       </section>
+     </>
+   )
+@@ -213,7 +154,7 @@ function Bandeau({ position, regle }) {
+ 
+ export function PluieSechage({ position }) {
+   const { campagne, valeur } = useRecolte(position)
+-  if (!campagne || !valeur?.ok || valeur.statut === 'campagne_terminee') return null
++  if (!campagne || !valeur?.ok) return null
+   const regle = valeur.regle
+   return (
+     <Carte titre={regle.sechage_jours > 1 ? `Pluie des ${regle.sechage_jours} prochains jours` : 'Pluie du jour'} droite="pour le séchage">
+diff --git a/client/src/lib/alertes.js b/client/src/lib/alertes.js
+index 4933c24..cde91db 100644
+--- a/client/src/lib/alertes.js
++++ b/client/src/lib/alertes.js
+@@ -2,9 +2,20 @@ import { fr, jourMois } from '../components/Cartes.jsx'
+ 
+ // Alertes déduites des données et fonctions qu'elles déclarent dans le catalogue (voir « alertes »).
+ // Chaque règle ne s'applique que si sa donnée est disponible : une panne n'empêche pas les autres.
+-export function construireAlertes({ meteo, pluviometrie }, { semis }) {
++export function construireAlertes({ meteo, pluviometrie }, { semis }, recolte) {
+   const liste = []
+ 
++  // Récolte de la campagne en cours : annonce avant la fin du cycle, puis cycle atteint
++  if (recolte?.ok && (recolte.statut === 'approche' || recolte.statut === 'maturite')) {
++    const atteint = recolte.statut === 'maturite'
++    liste.push({
++      niveau: !atteint ? 'info' : recolte.niveau === 'bon' ? 'success' : 'warning',
++      icone: 'agriculture',
++      titre: atteint ? 'Récolte : cycle atteint' : 'Récolte proche',
++      texte: recolte.message,
++    })
++  }
++
+   if (semis?.ok) {
+     // conseil : présent quand le cycle de la variété est connu et que la zone est couverte par l'étude
+     const conseil = semis.conseil
+diff --git a/client/src/pages/Application.jsx b/client/src/pages/Application.jsx
+index 187bb04..f7e325a 100644
+--- a/client/src/pages/Application.jsx
++++ b/client/src/pages/Application.jsx
+@@ -5,7 +5,7 @@ import Navigation from '../components/Navigation.jsx'
+ import { usePosition } from '../lib/usePosition.js'
+ import { useBesoins } from '../lib/appels.js'
+ import { construireAlertes } from '../lib/alertes.js'
+-import { useExploitation, useLieu, useVarietes } from '../lib/exploitation.js'
++import { useExploitation, useLieu, useVarietes, useRecolte } from '../lib/exploitation.js'
+ import Delimitation from './Delimitation.jsx'
+ import Accueil from './Accueil.jsx'
+ import Analyses from './Analyses.jsx'
+@@ -29,6 +29,8 @@ export default function Application({ user, onLogout }) {
+   const cycle = ex.campagne ? undefined : varietes.find((v) => v.id === ex.varieteChoisie)?.cycle_max
+   const besoins = useBesoins('alertes', point, cycle ? { cycle, cle: `c${cycle}` } : undefined)
+ 
++  const recolte = useRecolte(point)
++
+   function aller(cible, etape) {
+     setOnglet(cible)
+     if (etape) setPhase(etape)
+@@ -77,7 +79,7 @@ export default function Application({ user, onLogout }) {
+     )
+   }
+ 
+-  const alertes = construireAlertes(besoins.donnees, besoins.fonctions)
++  const alertes = construireAlertes(besoins.donnees, besoins.fonctions, recolte.campagne ? recolte.valeur : null)
+ 
+   return (
+     <div className="min-h-screen lg:pl-60">

@@ -41,6 +41,9 @@ ALLOWED_HOSTS = [
 # Application definition
 
 INSTALLED_APPS = [
+    # Thème et tableau de bord de l'admin : à placer AVANT django.contrib.admin
+    'kora',
+
     # Applications Django
     'django.contrib.admin',
     'django.contrib.auth',
@@ -74,6 +77,13 @@ INSTALLED_APPS = [
     'pauses_seches',
     "exploitation",
 ]
+# Administration (django-kora)
+KORA = {
+    "brand": "AGRI-ALERTE",
+    "accent": "#14532d",  # vert profond de client/src/index.css
+    "logo": "admin_agrialerte/logo.svg",
+}
+
 # Add at the bottom
 
 AUTH_USER_MODEL = "accounts.Utilisateur"
